@@ -37,11 +37,21 @@
   <style>
     :root {
       --bg-base: #050507;
-      --glass-bg: rgba(20, 22, 28, 0.56);
-      --glass-bg-elevated: rgba(28, 31, 40, 0.72);
-      --glass-border: rgba(255, 255, 255, 0.12);
-      --glass-highlight: rgba(255, 255, 255, 0.22);
-      --accent-glow: rgba(56, 189, 248, 0.35);
+      --surface-card: #0c0d12;
+      --surface-card-elevated: #12141c;
+      --surface-border: rgba(255, 255, 255, 0.08);
+      /* iOS 27 User Transparency Slider Token [0.0 = ultra-clear lensing, 1.0 = frosted tint] */
+      --lg-transparency: 0.42;
+      --lg-blur: calc(22px + var(--lg-transparency) * 26px);
+      --lg-saturate: calc(175% + var(--lg-transparency) * 65%);
+      --lg-bg-alpha-top: calc(0.08 + var(--lg-transparency) * 0.24);
+      --lg-bg-alpha-bot: calc(0.16 + var(--lg-transparency) * 0.48);
+      --lg-border-alpha: calc(0.16 + var(--lg-transparency) * 0.14);
+      --lg-specular-alpha: calc(0.28 + (1 - var(--lg-transparency)) * 0.24);
+      /* Concentric Geometry Tokens */
+      --radius-outer: 24px;
+      --radius-pad: 6px;
+      --radius-inner: calc(var(--radius-outer) - var(--radius-pad));
     }
 
     * {
@@ -66,75 +76,324 @@
       z-index: 0;
       pointer-events: none;
       background:
-        radial-gradient(circle at 50% 28%, rgba(56, 189, 248, 0.08), transparent 48%),
-        radial-gradient(circle at 18% 82%, rgba(99, 102, 241, 0.07), transparent 42%),
-        radial-gradient(circle at 84% 75%, rgba(16, 185, 129, 0.05), transparent 40%),
+        radial-gradient(circle at 50% 24%, rgba(226, 232, 240, 0.055), transparent 52%),
+        radial-gradient(circle at 20% 85%, rgba(148, 163, 184, 0.035), transparent 45%),
         #050507;
       transition: opacity 0.8s ease;
     }
 
-    /* iOS 26 Liquid Glass Material */
-    .liquid-glass {
-      background: linear-gradient(145deg, rgba(32, 35, 45, 0.62) 0%, rgba(14, 15, 20, 0.74) 100%);
-      backdrop-filter: blur(28px) saturate(185%);
-      -webkit-backdrop-filter: blur(28px) saturate(185%);
-      border: 1px solid var(--glass-border);
-      box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.55),
-        inset 0 1px 0 0 var(--glass-highlight),
-        inset 0 -1px 0 0 rgba(255, 255, 255, 0.04);
+    /* Content Layer Cards (Anti-Pattern Guard: Never stack glass on dense content layers) */
+    .content-surface {
+      background: linear-gradient(180deg, var(--surface-card-elevated) 0%, var(--surface-card) 100%);
+      border: 1px solid var(--surface-border);
+      box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.7);
     }
 
-    .liquid-pill {
-      background: linear-gradient(180deg, rgba(38, 42, 54, 0.68) 0%, rgba(18, 20, 27, 0.82) 100%);
-      backdrop-filter: blur(32px) saturate(200%);
-      -webkit-backdrop-filter: blur(32px) saturate(200%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+    /* Frontend Card Variant — UI Hemisphere (Prismatic Chromatic Lensing & Luminous Accents) */
+    .repo-card-frontend {
+      position: relative;
+      background:
+        radial-gradient(120% 85% at 100% 0%, rgba(56, 189, 248, 0.14) 0%, rgba(168, 85, 247, 0.08) 38%, rgba(244, 114, 182, 0.05) 65%, transparent 100%),
+        linear-gradient(180deg, #141724 0%, #0c0e16 100%);
+      border: 1px solid rgba(125, 211, 252, 0.24);
       box-shadow:
-        0 24px 48px -12px rgba(0, 0, 0, 0.7),
-        0 0 0 1px rgba(255, 255, 255, 0.04),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.24);
-      transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        0 20px 44px -16px rgba(0, 0, 0, 0.78),
+        0 0 28px -12px rgba(56, 189, 248, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.32s ease;
     }
 
-    .liquid-pill:focus-within {
-      border-color: rgba(125, 211, 252, 0.5);
+    .repo-card-frontend::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 22px;
+      right: 22px;
+      height: 2px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #34d399 0%, #38bdf8 35%, #a855f7 70%, #fb7185 100%);
+      opacity: 0.85;
+      pointer-events: none;
+    }
+
+    .repo-card-frontend:hover {
+      border-color: rgba(168, 85, 247, 0.42);
       box-shadow:
-        0 28px 60px -10px rgba(0, 0, 0, 0.8),
-        0 0 32px rgba(56, 189, 248, 0.22),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.32);
+        0 24px 50px -14px rgba(0, 0, 0, 0.84),
+        0 0 34px -10px rgba(168, 85, 247, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24);
       transform: translateY(-2px);
     }
 
+    /* Backend Card Variant — UX Hemisphere (Monochrome Architectural Wireframe & Blueprint Structure) */
+    .repo-card-backend {
+      position: relative;
+      background-color: #0b0c0f;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(180deg, #131419 0%, #090a0d 100%);
+      background-size: 18px 18px, 18px 18px, 100% 100%;
+      border: 1px dashed rgba(212, 212, 216, 0.22);
+      box-shadow:
+        0 18px 40px -16px rgba(0, 0, 0, 0.82),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.32s ease;
+    }
+
+    .repo-card-backend::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 22px;
+      right: 22px;
+      height: 1.5px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, transparent 0%, rgba(228, 228, 231, 0.5) 50%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .repo-card-backend:hover {
+      border-style: solid;
+      border-color: rgba(228, 228, 231, 0.38);
+      box-shadow:
+        0 22px 46px -14px rgba(0, 0, 0, 0.88),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      transform: translateY(-2px);
+    }
+
+    /* Subtle Luminous Pair Enclosure (.repo-pair-shell) */
+    .repo-pair-shell {
+      position: relative;
+      border-radius: 28px;
+      padding: 10px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0.008) 100%);
+      border: 1px solid rgba(186, 230, 253, 0.22);
+      box-shadow:
+        0 0 24px -10px rgba(125, 211, 252, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        inset 0 0 18px rgba(125, 211, 252, 0.03);
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .repo-pair-shell:hover {
+      border-color: rgba(186, 230, 253, 0.42);
+      box-shadow:
+        0 0 32px -8px rgba(125, 211, 252, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        inset 0 0 22px rgba(125, 211, 252, 0.05);
+    }
+
+    /* Floating Modal & Chrome Optical Layer (.glassEffect(.regular)) */
+    .liquid-glass {
+      position: relative;
+      background:
+        radial-gradient(
+          140% 100% at var(--specular-x, 50%) var(--specular-y, 0%),
+          rgba(255, 255, 255, calc(var(--lg-specular-alpha) * 0.42)) 0%,
+          rgba(255, 255, 255, 0.02) 52%,
+          transparent 100%
+        ),
+        linear-gradient(
+          165deg,
+          rgba(42, 47, 62, var(--lg-bg-alpha-top)) 0%,
+          rgba(16, 18, 26, var(--lg-bg-alpha-bot)) 100%
+        );
+      backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(1.06);
+      -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate)) brightness(1.06);
+      border: 1px solid rgba(255, 255, 255, var(--lg-border-alpha));
+      box-shadow:
+        0 24px 56px -12px rgba(0, 0, 0, 0.68),
+        inset 0 1.5px 1px 0 rgba(255, 255, 255, var(--lg-specular-alpha)),
+        inset 0 -1px 1.5px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    /* Floating Capsule Input Pill (.glassEffect(.regular)) */
+    .liquid-pill {
+      position: relative;
+      background:
+        radial-gradient(
+          120% 110% at var(--specular-x, 50%) var(--specular-y, 0%),
+          rgba(255, 255, 255, calc(var(--lg-specular-alpha) * 0.52)) 0%,
+          rgba(255, 255, 255, 0.02) 56%,
+          transparent 100%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(48, 54, 72, var(--lg-bg-alpha-top)) 0%,
+          rgba(18, 21, 30, var(--lg-bg-alpha-bot)) 100%
+        );
+      backdrop-filter: blur(calc(var(--lg-blur) + 6px)) saturate(var(--lg-saturate)) brightness(1.08);
+      -webkit-backdrop-filter: blur(calc(var(--lg-blur) + 6px)) saturate(var(--lg-saturate)) brightness(1.08);
+      border: 1px solid rgba(255, 255, 255, calc(var(--lg-border-alpha) + 0.05));
+      box-shadow:
+        0 26px 54px -12px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(255, 255, 255, 0.05),
+        inset 0 1.8px 1.2px rgba(255, 255, 255, calc(var(--lg-specular-alpha) + 0.08)),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.08);
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease, border-color 0.3s ease;
+    }
+
+    .liquid-pill:focus-within {
+      border-color: rgba(255, 255, 255, 0.48);
+      box-shadow:
+        0 30px 64px -10px rgba(0, 0, 0, 0.88),
+        0 0 34px rgba(255, 255, 255, 0.12),
+        inset 0 2px 1.5px rgba(255, 255, 255, 0.52),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.14);
+      transform: translateY(-2px);
+    }
+
+    /* Interactive Liquid Glass Button (.buttonStyle(.glass) + .interactive(true)) */
     .glass-btn {
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(16px);
-      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      min-height: 36px;
+      background:
+        radial-gradient(
+          130% 100% at var(--specular-x, 50%) var(--specular-y, 0%),
+          rgba(255, 255, 255, calc(var(--lg-specular-alpha) * 0.68)) 0%,
+          rgba(255, 255, 255, 0.02) 58%,
+          transparent 100%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(255, 255, 255, calc(0.06 + var(--lg-transparency) * 0.1)) 0%,
+          rgba(255, 255, 255, calc(0.02 + var(--lg-transparency) * 0.04)) 100%
+        );
+      border: 1px solid rgba(255, 255, 255, var(--lg-border-alpha));
+      backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+      -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+      box-shadow:
+        0 6px 18px -6px rgba(0, 0, 0, 0.45),
+        inset 0 1.2px 0.8px rgba(255, 255, 255, var(--lg-specular-alpha)),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.05);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.28s ease;
     }
 
     .glass-btn:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.24);
-      transform: translateY(-1px);
+      border-color: rgba(255, 255, 255, 0.34);
+      box-shadow:
+        0 12px 26px -6px rgba(0, 0, 0, 0.55),
+        0 0 20px rgba(255, 255, 255, 0.09),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.52);
+      transform: translateY(-1.5px) scale(1.015);
     }
 
     .glass-btn:active:not(:disabled) {
+      transform: scale(0.955);
+      box-shadow:
+        0 3px 10px -4px rgba(0, 0, 0, 0.55),
+        inset 0 1px 1px rgba(255, 255, 255, 0.24);
+    }
+
+    /* Prominent Tinted Liquid Glass CTA (.buttonStyle(.glassProminent) + .tint) */
+    .liquid-btn-primary {
+      position: relative;
+      min-height: 40px;
+      background:
+        radial-gradient(
+          130% 100% at var(--specular-x, 50%) var(--specular-y, 0%),
+          rgba(255, 255, 255, 0.88) 0%,
+          rgba(255, 255, 255, 0.25) 52%,
+          transparent 100%
+        ),
+        linear-gradient(180deg, rgba(248, 250, 252, 0.96) 0%, rgba(203, 213, 225, 0.9) 100%);
+      color: #090a0f;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(var(--lg-blur)) saturate(180%);
+      -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(180%);
+      box-shadow:
+        0 12px 28px -6px rgba(255, 255, 255, 0.2),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+        inset 0 -1.5px 2px rgba(148, 163, 184, 0.35);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease, box-shadow 0.28s ease;
+    }
+
+    .liquid-btn-primary:hover:not(:disabled) {
+      filter: brightness(1.04);
+      border-color: rgba(255, 255, 255, 0.9);
+      box-shadow:
+        0 16px 34px -6px rgba(255, 255, 255, 0.28),
+        inset 0 1.5px 1px rgba(255, 255, 255, 1);
+      transform: translateY(-1px);
+    }
+
+    .liquid-btn-primary:active:not(:disabled) {
       transform: scale(0.97);
     }
 
+    /* GlassEffectContainer: Merged Optical Toolbar Group */
+    .glass-toolbar-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
+      border: 1px solid rgba(255, 255, 255, var(--lg-border-alpha));
+      backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+      -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-saturate));
+      box-shadow: inset 0 1px 0.8px rgba(255, 255, 255, var(--lg-specular-alpha));
+    }
+
+    /* Recessed Input Control */
     .glass-input {
-      background: rgba(10, 11, 15, 0.65);
-      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(8, 10, 15, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       color: #f8fafc;
-      transition: all 0.25s ease;
+      box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.45),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.12);
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .glass-input::placeholder {
+      color: rgba(203, 213, 225, 0.45);
     }
 
     .glass-input:focus {
       outline: none;
-      border-color: rgba(56, 189, 248, 0.55);
-      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
-      background: rgba(14, 16, 22, 0.85);
+      border-color: rgba(255, 255, 255, 0.42);
+      box-shadow:
+        0 0 0 3px rgba(255, 255, 255, 0.08),
+        inset 0 1.5px 4px rgba(0, 0, 0, 0.35);
+      background: rgba(14, 17, 25, 0.85);
+    }
+
+    /* Concentric Segmented Bar */
+    .liquid-segment-bar {
+      position: relative;
+      background: rgba(10, 12, 18, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 9999px;
+      padding: 4px;
+      box-shadow: inset 0 1.5px 4px rgba(0, 0, 0, 0.5);
+    }
+
+    #repo-filter-indicator {
+      position: absolute;
+      top: 4px;
+      left: 0;
+      height: calc(100% - 8px);
+      border-radius: 9999px;
+      background:
+        radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.08) 60%, transparent 100%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0.8px rgba(255, 255, 255, 0.45);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform, width;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .repo-filter-btn {
+      position: relative;
+      z-index: 1;
+      border-radius: 9999px;
+      transition: color 0.24s ease;
     }
 
     /* Sphere Container & Halo */
@@ -168,15 +427,11 @@
       width: 248px;
       height: 248px;
       border-radius: 9999px;
-      filter: drop-shadow(0 26px 46px rgba(0, 0, 0, 0.75));
-      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+      filter: drop-shadow(0 28px 48px rgba(0, 0, 0, 0.85));
+      will-change: transform;
     }
 
-    .sphere-stage:hover #liquidSphere {
-      transform: scale(1.025);
-    }
-
-    /* Floating Bottom Dock */
+    /* Floating Bottom Dock with Scroll-Edge Collapse */
     #floating-bottom-dock {
       position: fixed;
       bottom: 22px;
@@ -186,9 +441,9 @@
       opacity: 0;
       pointer-events: none;
       transition:
-        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.5s ease,
-        filter 0.5s ease;
+        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.45s ease,
+        filter 0.45s ease;
     }
 
     #floating-bottom-dock.dock-awake {
@@ -205,6 +460,16 @@
       pointer-events: auto;
     }
 
+    #floating-bottom-dock.dock-ready.dock-scrolled {
+      transform: translateX(-50%) translateY(8px) scale(0.92);
+      opacity: 0.88;
+    }
+
+    #floating-bottom-dock.dock-ready.dock-scrolled:hover {
+      transform: translateX(-50%) translateY(0) scale(1);
+      opacity: 1;
+    }
+
     .dock-pill {
       position: relative;
       display: flex;
@@ -212,25 +477,45 @@
       gap: 4px;
       padding: 6px;
       border-radius: 9999px;
-      background: linear-gradient(180deg, rgba(30, 33, 44, 0.76) 0%, rgba(15, 17, 23, 0.88) 100%);
-      backdrop-filter: blur(32px) saturate(210%);
-      -webkit-backdrop-filter: blur(32px) saturate(210%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      background:
+        radial-gradient(
+          110% 90% at var(--specular-x, 50%) var(--specular-y, 0%),
+          rgba(255, 255, 255, calc(var(--lg-specular-alpha) * 0.48)) 0%,
+          rgba(255, 255, 255, 0.02) 55%,
+          transparent 100%
+        ),
+        linear-gradient(
+          180deg,
+          rgba(38, 43, 56, calc(var(--lg-bg-alpha-top) + 0.14)) 0%,
+          rgba(14, 16, 23, calc(var(--lg-bg-alpha-bot) + 0.12)) 100%
+        );
+      backdrop-filter: blur(calc(var(--lg-blur) + 8px)) saturate(var(--lg-saturate)) brightness(1.06);
+      -webkit-backdrop-filter: blur(calc(var(--lg-blur) + 8px)) saturate(var(--lg-saturate)) brightness(1.06);
+      border: 1px solid rgba(255, 255, 255, calc(var(--lg-border-alpha) + 0.05));
       box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.78),
-        inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        0 24px 56px rgba(0, 0, 0, 0.82),
+        0 0 0 1px rgba(255, 255, 255, 0.05),
+        inset 0 1.8px 1.2px rgba(255, 255, 255, calc(var(--lg-specular-alpha) + 0.08)),
+        inset 0 -1.5px 2px rgba(255, 255, 255, 0.08);
       touch-action: pan-y;
     }
 
     #dock-indicator {
       position: absolute;
       top: 6px;
+      left: 0;
       height: calc(100% - 12px);
       border-radius: 9999px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.08) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-      transition: left 0.38s cubic-bezier(0.22, 1, 0.36, 1), width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+      background:
+        radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.07) 60%, transparent 100%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow:
+        0 6px 18px rgba(0, 0, 0, 0.35),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.46),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.1);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), width 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+      will-change: transform, width;
       pointer-events: none;
       z-index: 0;
     }
@@ -240,12 +525,14 @@
       z-index: 1;
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 7px;
+      min-height: 44px;
       padding: 9px 15px;
       border-radius: 9999px;
       font-size: 0.84rem;
       font-weight: 500;
-      color: rgba(255, 255, 255, 0.64);
+      color: rgba(255, 255, 255, 0.68);
       white-space: nowrap;
       transition: color 0.25s ease, transform 0.2s ease;
       cursor: pointer;
@@ -253,12 +540,35 @@
     }
 
     .dock-tab-btn:hover {
-      color: rgba(255, 255, 255, 0.92);
+      color: rgba(255, 255, 255, 0.96);
     }
 
     .dock-tab-btn.active {
       color: #ffffff;
       font-weight: 600;
+    }
+
+    /* Accessibility Overrides (Reduce Transparency, Increase Contrast, Reduce Motion) */
+    @media (prefers-reduced-transparency: reduce) {
+      .liquid-glass, .liquid-pill, .glass-btn, .dock-pill, .glass-toolbar-group {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: #161822 !important;
+      }
+    }
+
+    @media (prefers-contrast: more) {
+      .liquid-glass, .liquid-pill, .glass-btn, .dock-pill, .content-surface {
+        border-width: 1.5px !important;
+        border-color: rgba(255, 255, 255, 0.55) !important;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
     }
 
     /* Tab Panels Transition */
@@ -396,7 +706,7 @@
   </header>
 
   <!-- Main Content Stage -->
-  <main class="relative z-20 max-w-6xl mx-auto px-4 sm:px-6 pb-32 pt-2">
+  <main id="main-stage" class="relative z-20 max-w-6xl mx-auto px-4 sm:px-6 pb-32 pt-2 transition-all duration-300">
 
     <!-- =========================================================
          TAB 1: CREATE / LIQUID SPHERE STUDIO (tab-create)
@@ -438,7 +748,7 @@
           <button
             type="submit"
             id="pat-submit-btn"
-            class="px-5 py-2.5 rounded-full bg-white text-black font-semibold text-xs sm:text-sm hover:bg-sky-100 transition-all shadow-lg shrink-0 cursor-pointer"
+            class="liquid-btn-primary px-5 py-2.5 rounded-full font-semibold text-xs sm:text-sm shrink-0 cursor-pointer"
           >
             חיבור
           </button>
@@ -447,7 +757,7 @@
         <!-- Ready State: App Password Provisioning Pill -->
         <form id="provision-pill-form" class="hidden w-full max-w-lg mx-auto">
           <div class="liquid-pill rounded-full p-1.5 flex items-center gap-2">
-            <div class="pr-3.5 text-sky-400">
+            <div class="pr-3.5 text-zinc-300">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
@@ -458,19 +768,19 @@
               dir="ltr"
               autocomplete="new-password"
               placeholder="הזן סיסמת הצפנה לאפליקציה החדשה..."
-              class="flex-1 bg-transparent border-none text-sm text-white placeholder-zinc-400 focus:outline-none px-2 py-2.5 text-right"
+              class="flex-1 bg-transparent border-none text-sm text-white placeholder-zinc-500 focus:outline-none px-2 py-2.5 text-right"
             />
             <button
               type="submit"
               id="provision-submit-btn"
-              class="px-6 py-2.5 rounded-full bg-gradient-to-l from-sky-400 to-blue-500 text-slate-950 font-bold text-xs sm:text-sm hover:brightness-110 transition-all shadow-lg shadow-sky-500/25 shrink-0 cursor-pointer"
+              class="liquid-btn-primary px-6 py-2.5 rounded-full font-bold text-xs sm:text-sm shrink-0 cursor-pointer"
             >
               צור אפליקציה
             </button>
           </div>
           <div class="mt-3 flex items-center justify-center gap-4 text-[11px] text-zinc-500">
-            <span class="flex items-center gap-1">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-zinc-300"></span>
               הצפנת AES-GCM-256
             </span>
             <span>•</span>
@@ -481,22 +791,22 @@
         </form>
 
         <!-- Building Progress Stepper -->
-        <div id="building-progress-card" class="hidden w-full max-w-md mx-auto liquid-glass rounded-3xl p-5 text-right mt-2">
+        <div id="building-progress-card" class="hidden w-full max-w-md mx-auto content-surface rounded-3xl p-5 text-right mt-2">
           <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-semibold text-amber-300 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+            <span class="text-xs font-semibold text-zinc-200 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
               מקים תשתית Full-Stack...
             </span>
             <span id="building-step-percent" class="text-xs font-mono text-zinc-400">0%</span>
           </div>
           <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mb-3">
-            <div id="building-progress-bar" class="h-full bg-gradient-to-l from-amber-400 to-orange-500 rounded-full transition-all duration-500" style="width: 10%"></div>
+            <div id="building-progress-bar" class="h-full bg-gradient-to-l from-white to-zinc-400 rounded-full transition-all duration-500" style="width: 10%"></div>
           </div>
           <p id="building-step-label" class="text-xs text-zinc-300 font-mono">מאתחל תהליך...</p>
         </div>
 
         <!-- Provisioning Success Card -->
-        <div id="provision-result-card" class="hidden w-full max-w-xl mx-auto liquid-glass rounded-3xl p-6 text-right mt-2 border-emerald-500/30">
+        <div id="provision-result-card" class="hidden w-full max-w-xl mx-auto content-surface rounded-3xl p-6 text-right mt-2 border-emerald-500/30">
           <div class="flex items-start justify-between gap-4 mb-4">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
@@ -544,7 +854,36 @@
           <h2 class="text-xl sm:text-2xl font-bold text-white">ניהול מאגרים ופרויקטים</h2>
           <p class="text-xs sm:text-sm text-zinc-400">ניטור סטטוס GitHub Pages חי, עריכת <code class="text-sky-300 font-mono">data.json</code>, כינויים ומחיקה מצומדת</p>
         </div>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2.5">
+          <!-- Liquid Glass Grid Density Stepper (- / +) -->
+          <div class="glass-toolbar-group" role="group" aria-label="שליטה בפריסת עמודות הכרטיסיות">
+            <button
+              type="button"
+              id="grid-cols-dec-btn"
+              onclick="changeRepoGridCols(-1)"
+              title="פחות כרטיסיות בשורה"
+              aria-label="הקטן מספר עמודות"
+              class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-200 hover:bg-white/12 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-all cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" d="M5 12h14" />
+              </svg>
+            </button>
+            <span id="grid-cols-label" class="px-2 text-xs font-mono text-zinc-200 select-none" title="מספר כרטיסיות בשורה">2 בשורה</span>
+            <button
+              type="button"
+              id="grid-cols-inc-btn"
+              onclick="changeRepoGridCols(1)"
+              title="יותר כרטיסיות בשורה"
+              aria-label="הגדל מספר עמודות"
+              class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-200 hover:bg-white/12 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-all cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" d="M12 5v14m-7-7h14" />
+              </svg>
+            </button>
+          </div>
+
           <button type="button" onclick="loadRepositories(true)" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-white flex items-center gap-2 cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -555,27 +894,28 @@
       </div>
 
       <!-- Search & Visibility Filter Bar -->
-      <div class="liquid-glass rounded-2xl p-3 mb-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+      <div class="content-surface rounded-3xl p-3 mb-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div class="relative flex-1">
           <input
             id="repo-search-input"
             type="text"
             oninput="renderRepositoriesList()"
             placeholder="חיפוש לפי שם מאגר, slug או כינוי ידידותי..."
-            class="glass-input w-full rounded-xl px-4 py-2 text-xs sm:text-sm"
+            class="glass-input w-full rounded-full px-4 py-2.5 text-xs sm:text-sm"
           />
         </div>
-        <div class="flex items-center gap-1.5 bg-black/40 p-1 rounded-xl border border-white/10 self-start sm:self-auto">
-          <button type="button" data-filter="all" onclick="setRepoFilter('all')" class="repo-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white/15 text-white cursor-pointer">הכל</button>
-          <button type="button" data-filter="paired" onclick="setRepoFilter('paired')" class="repo-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">זוגות App</button>
-          <button type="button" data-filter="public" onclick="setRepoFilter('public')" class="repo-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">ציבורי</button>
-          <button type="button" data-filter="private" onclick="setRepoFilter('private')" class="repo-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">פרטי</button>
+        <div id="repo-filter-track" class="liquid-segment-bar flex items-center gap-1 self-start sm:self-auto">
+          <div id="repo-filter-indicator"></div>
+          <button type="button" data-filter="all" onclick="setRepoFilter('all')" class="repo-filter-btn px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer">הכל</button>
+          <button type="button" data-filter="paired" onclick="setRepoFilter('paired')" class="repo-filter-btn px-3.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">זוגות App</button>
+          <button type="button" data-filter="public" onclick="setRepoFilter('public')" class="repo-filter-btn px-3.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">ציבורי</button>
+          <button type="button" data-filter="private" onclick="setRepoFilter('private')" class="repo-filter-btn px-3.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">פרטי</button>
         </div>
       </div>
 
       <!-- Repositories Grid -->
-      <div id="repos-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="col-span-full liquid-glass rounded-3xl p-10 text-center text-zinc-400 text-sm">
+      <div id="repos-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 transition-all duration-300">
+        <div class="col-span-full content-surface rounded-3xl p-10 text-center text-zinc-400 text-sm">
           טוען מאגרים מ-GitHub...
         </div>
       </div>
@@ -590,11 +930,11 @@
           <h2 class="text-xl sm:text-2xl font-bold text-white">דיאגנוסטיקה ולוגים מובנים</h2>
           <p class="text-xs sm:text-sm text-zinc-400">מעקב בזמן אמת אחר קריאות GitHub API, מגבלות קצב (Rate Limit), מזהי Cloudflare Ray וזמני תגובה</p>
         </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="exportLogsJson()" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-sky-300 cursor-pointer">
+        <div class="glass-toolbar-group">
+          <button type="button" onclick="exportLogsJson()" class="px-4 py-2 rounded-full text-xs font-medium text-sky-300 hover:bg-white/10 transition-all cursor-pointer">
             ייצוא JSON מלא
           </button>
-          <button type="button" onclick="clearLogs()" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-zinc-300 cursor-pointer">
+          <button type="button" onclick="clearLogs()" class="px-4 py-2 rounded-full text-xs font-medium text-zinc-300 hover:bg-white/10 transition-all cursor-pointer">
             נקה לוגים
           </button>
         </div>
@@ -602,26 +942,26 @@
 
       <!-- Telemetry Summary Cards -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-        <div class="liquid-glass rounded-2xl p-4">
+        <div class="content-surface rounded-2xl p-4">
           <span class="text-[11px] text-zinc-400 block mb-1">סה״כ פעולות</span>
           <span id="stat-total-logs" class="text-xl font-bold font-mono text-white">0</span>
         </div>
-        <div class="liquid-glass rounded-2xl p-4">
+        <div class="content-surface rounded-2xl p-4">
           <span class="text-[11px] text-zinc-400 block mb-1">GitHub Rate Limit</span>
           <span id="stat-rate-limit" class="text-xl font-bold font-mono text-emerald-300" dir="ltr">—</span>
         </div>
-        <div class="liquid-glass rounded-2xl p-4">
+        <div class="content-surface rounded-2xl p-4">
           <span class="text-[11px] text-zinc-400 block mb-1">Cloudflare Ray אחרון</span>
           <span id="stat-cf-ray" class="text-sm font-bold font-mono text-sky-300 truncate block" dir="ltr">—</span>
         </div>
-        <div class="liquid-glass rounded-2xl p-4">
+        <div class="content-surface rounded-2xl p-4">
           <span class="text-[11px] text-zinc-400 block mb-1">שגיאות</span>
           <span id="stat-error-count" class="text-xl font-bold font-mono text-rose-400">0</span>
         </div>
       </div>
 
       <!-- Logs Stream -->
-      <div id="logs-list" class="liquid-glass rounded-3xl p-4 space-y-2.5 max-h-[58vh] overflow-y-auto font-mono text-xs">
+      <div id="logs-list" class="content-surface rounded-3xl p-4 space-y-2.5 max-h-[58vh] overflow-y-auto font-mono text-xs">
         <div class="text-center text-zinc-500 py-8">אין רשומות לוג עדיין.</div>
       </div>
     </section>
@@ -635,14 +975,14 @@
           <h2 class="text-xl sm:text-2xl font-bold text-white">הגדרות תשתית ועיצוב ספירה</h2>
           <p class="text-xs sm:text-sm text-zinc-400">הגדרות מסונכרנות אוטומטית אל <code class="text-sky-300 font-mono" dir="ltr">GitHub_Automation_Studio_Backend/.studio-config.json</code></p>
         </div>
-        <button type="button" onclick="saveStudioConfig(true)" id="save-settings-btn" class="px-5 py-2.5 rounded-full bg-white text-black font-semibold text-xs hover:bg-sky-100 transition-all cursor-pointer">
+        <button type="button" onclick="saveStudioConfig(true)" id="save-settings-btn" class="liquid-btn-primary px-5 py-2.5 rounded-full font-semibold text-xs cursor-pointer">
           שמור וסנכרן לענן
         </button>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <!-- Connection & Templates Card -->
-        <div class="liquid-glass rounded-3xl p-6 space-y-4">
+        <div class="content-surface rounded-3xl p-6 space-y-4">
           <h3 class="font-bold text-white text-base mb-2">חיבורי שרת ותבניות GitHub</h3>
 
           <div>
@@ -700,7 +1040,7 @@
         </div>
 
         <!-- 5-Stop Liquid Sphere Palette Customizer -->
-        <div class="liquid-glass rounded-3xl p-6 space-y-4">
+        <div class="content-surface rounded-3xl p-6 space-y-4">
           <div class="flex items-center justify-between">
             <div>
               <h3 class="font-bold text-white text-base">פלטת צבעי הספירה (5-Stop Fibonacci)</h3>
@@ -713,14 +1053,36 @@
 
           <!-- Preset Pills -->
           <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="applyPresetPalette('ocean')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-sky-300 cursor-pointer">אוקיינוס עמוק</button>
-            <button type="button" onclick="applyPresetPalette('aurora')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-emerald-300 cursor-pointer">זוהר צפוני</button>
-            <button type="button" onclick="applyPresetPalette('nebula')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-purple-300 cursor-pointer">ערפילית סגולה</button>
-            <button type="button" onclick="applyPresetPalette('solar')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-amber-300 cursor-pointer">זהב סולארי</button>
+            <button type="button" onclick="applyPresetPalette('obsidian')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-200 cursor-pointer">טיטניום כהה</button>
+            <button type="button" onclick="applyPresetPalette('silver')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-200 cursor-pointer">כסף קפוא</button>
+            <button type="button" onclick="applyPresetPalette('arctic')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-sky-200 cursor-pointer">קרח ארקטי</button>
+            <button type="button" onclick="applyPresetPalette('graphite')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-300 cursor-pointer">גרפיט מט</button>
           </div>
 
           <!-- 5 HEX Color Inputs -->
           <div id="palette-stops-container" class="grid grid-cols-5 gap-2.5 pt-1"></div>
+
+          <!-- iOS 27 Liquid Glass Optical Transparency Slider -->
+          <div class="bg-black/40 border border-white/10 rounded-2xl p-4 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-white">שקיפות אופטית (Liquid Glass Lensing)</span>
+              <span id="glass-transparency-label" class="font-mono text-sky-300" dir="ltr">42%</span>
+            </div>
+            <input
+              id="glass-transparency-slider"
+              type="range"
+              min="0"
+              max="1"
+              step="0.02"
+              value="0.42"
+              oninput="updateGlassTransparency(this.value)"
+              class="w-full accent-sky-400 cursor-pointer"
+            />
+            <div class="flex justify-between text-[10px] text-zinc-500">
+              <span>0.0 • עדשה שקופה (Clear Lensing)</span>
+              <span>1.0 • זכוכית חלבית (Frosted Tint)</span>
+            </div>
+          </div>
 
           <!-- Live Mini Sphere Preview -->
           <div class="bg-black/40 border border-white/10 rounded-2xl p-4 flex items-center justify-between">
@@ -743,25 +1105,25 @@
           <h2 class="text-xl sm:text-2xl font-bold text-white">תיעוד ארכיטקטורה ואינטגרציית AI</h2>
           <p class="text-xs sm:text-sm text-zinc-400">מסונכרן מול <code class="text-sky-300 font-mono" dir="ltr">GitHub_Automation_Studio_Backend/README.md</code></p>
         </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="copyAiBuilderPrompt(this)" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-sky-300 cursor-pointer">
+        <div class="glass-toolbar-group">
+          <button type="button" onclick="copyAiBuilderPrompt(this)" class="px-4 py-2 rounded-full text-xs font-medium text-sky-300 hover:bg-white/10 transition-all cursor-pointer">
             העתק פרומפט אינטגרציה ל-AI
           </button>
-          <button type="button" id="toggle-docs-edit-btn" onclick="toggleDocsEditMode()" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-white cursor-pointer">
+          <button type="button" id="toggle-docs-edit-btn" onclick="toggleDocsEditMode()" class="px-4 py-2 rounded-full text-xs font-medium text-white hover:bg-white/10 transition-all cursor-pointer">
             ערוך README
           </button>
         </div>
       </div>
 
       <!-- Markdown Viewer -->
-      <div id="docs-viewer-card" class="liquid-glass rounded-3xl p-6 sm:p-8 markdown-body"></div>
+      <div id="docs-viewer-card" class="content-surface rounded-3xl p-6 sm:p-8 markdown-body"></div>
 
       <!-- Markdown Editor -->
-      <div id="docs-editor-card" class="hidden liquid-glass rounded-3xl p-6 space-y-4">
+      <div id="docs-editor-card" class="hidden content-surface rounded-3xl p-6 space-y-4">
         <textarea id="docs-markdown-textarea" rows="16" dir="ltr" class="glass-input w-full rounded-2xl p-4 font-mono text-xs leading-relaxed"></textarea>
         <div class="flex justify-end gap-2">
           <button type="button" onclick="toggleDocsEditMode()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
-          <button type="button" onclick="saveDocsReadme()" class="px-5 py-2 rounded-full bg-white text-black font-semibold text-xs hover:bg-sky-100 cursor-pointer">שמור ל-GitHub</button>
+          <button type="button" onclick="saveDocsReadme()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור ל-GitHub</button>
         </div>
       </div>
     </section>
@@ -857,19 +1219,19 @@
     const DEFAULT_WORKER_URL = 'https://spring-poetry-11f4.avivyl1234.workers.dev';
 
     const DEFAULT_PALETTES = {
-      initial: ['#1e2028', '#2d313d', '#16181f', '#3a3f4d', '#111318'],
-      awake:   ['#a5b4fc', '#f0abfc', '#7dd3fc', '#c4b5fd', '#fbcfe8'],
-      ready:   ['#0284c7', '#38bdf8', '#1d4ed8', '#0ea5e9', '#67e8f9'],
-      building:['#f59e0b', '#f97316', '#fbbf24', '#ea580c', '#fde047'],
-      success: ['#10b981', '#34d399', '#059669', '#6ee7b7', '#2dd4bf'],
-      error:   ['#e11d48', '#fb7185', '#be123c', '#f43f5e', '#9f1239']
+      initial: ['#14151a', '#23262f', '#0d0e12', '#2e323d', '#181a20'],
+      awake:   ['#475569', '#94a3b8', '#334155', '#cbd5e1', '#1e293b'],
+      ready:   ['#1e293b', '#64748b', '#0f172a', '#94a3b8', '#38bdf8'],
+      building:['#334155', '#e2e8f0', '#1e293b', '#94a3b8', '#f8fafc'],
+      success: ['#065f46', '#34d399', '#0f172a', '#6ee7b7', '#1e293b'],
+      error:   ['#881337', '#fb7185', '#18181b', '#e11d48', '#27272a']
     };
 
     const PRESET_READY_PALETTES = {
-      ocean:  ['#0284c7', '#38bdf8', '#1d4ed8', '#0ea5e9', '#67e8f9'],
-      aurora: ['#059669', '#34d399', '#0284c7', '#2dd4bf', '#a7f3d0'],
-      nebula: ['#7c3aed', '#c084fc', '#2563eb', '#e879f9', '#6366f1'],
-      solar:  ['#d97706', '#fbbf24', '#ea580c', '#f59e0b', '#fef08a']
+      obsidian: ['#1e293b', '#64748b', '#0f172a', '#94a3b8', '#38bdf8'],
+      silver:   ['#3f3f46', '#a1a1aa', '#18181b', '#e4e4e7', '#71717a'],
+      arctic:   ['#0f172a', '#38bdf8', '#1e293b', '#bae6fd', '#64748b'],
+      graphite: ['#18181b', '#52525b', '#09090b', '#71717a', '#27272a']
     };
 
     const DEFAULT_README_MD = `# AutoGit — Serverless Full-Stack Automation Studio
@@ -898,6 +1260,8 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         backendTemplateRepo: '_Template_Backend',
         frontendTemplateRepo: '_Template_Frontend',
         readyPalette: [...DEFAULT_PALETTES.ready],
+        glassTransparency: 0.42,
+        repoGridCols: 2,
         repoAliases: {}
       },
       configSha: null,
@@ -905,18 +1269,18 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       readmeSha: null,
       repos: [],
       repoFilter: 'all',
-      pagesStatuses: {}, // repoName -> 'LIVE' | 'DEPLOYING' | 'OFFLINE'
+      pagesStatuses: {},
       logs: [],
-      rateLimitRemaining: null,
-      lastCfRay: null
+      rateLimitRemaining: '—',
+      lastCfRay: '—'
     };
 
     /**
      * ============================================================================
-     * 2. STRUCTURED TELEMETRY & LOGGING ENGINE
+     * 2. TELEMETRY & STRUCTURED DIAGNOSTICS LOGGER
      * ============================================================================
      */
-    function addLog({ level = 'info', source = 'STUDIO', action = '', status = '', durationMs = null, cfRay = null, details = '' }) {
+    function addLog({ level = 'info', source = 'STUDIO', action = '', status = null, durationMs = null, cfRay = null, details = '' }) {
       const entry = {
         id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
         timestamp: new Date().toISOString(),
@@ -935,11 +1299,19 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
     }
 
     function renderLogs() {
+      const totalEl = document.getElementById('stat-total-logs');
+      const rateEl = document.getElementById('stat-rate-limit');
+      const rayEl = document.getElementById('stat-cf-ray');
+      const errEl = document.getElementById('stat-error-count');
       const listEl = document.getElementById('logs-list');
-      document.getElementById('stat-total-logs').textContent = state.logs.length;
-      document.getElementById('stat-rate-limit').textContent = state.rateLimitRemaining !== null ? state.rateLimitRemaining : '—';
-      document.getElementById('stat-cf-ray').textContent = state.lastCfRay || '—';
-      document.getElementById('stat-error-count').textContent = state.logs.filter(l => l.level === 'error').length;
+
+      if (!listEl) return;
+
+      const errorCount = state.logs.filter(l => l.level === 'error').length;
+      if (totalEl) totalEl.textContent = String(state.logs.length);
+      if (rateEl) rateEl.textContent = String(state.rateLimitRemaining);
+      if (rayEl) rayEl.textContent = state.lastCfRay || '—';
+      if (errEl) errEl.textContent = String(errorCount);
 
       if (!state.logs.length) {
         listEl.innerHTML = `<div class="text-center text-zinc-500 py-8">אין רשומות לוג עדיין.</div>`;
@@ -951,19 +1323,19 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           log.level === 'error' ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' :
           log.level === 'success' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' :
           'bg-sky-500/15 text-sky-300 border-sky-500/25';
-
         const timeStr = new Date(log.timestamp).toLocaleTimeString('he-IL', { hour12: false });
+
         return `
-          <div class="bg-black/45 border border-white/8 rounded-2xl p-3 flex flex-col gap-1.5" dir="ltr">
+          <div class="bg-black/40 border border-white/10 rounded-2xl p-3 flex flex-col gap-1" dir="ltr">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${badgeColor}">${escapeHtml(log.source)}</span>
-                <span class="text-white font-semibold">${escapeHtml(log.action)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeColor}">${escapeHtml(log.source)}</span>
+                <span class="text-zinc-200 font-semibold">${escapeHtml(log.action)}</span>
               </div>
               <div class="flex items-center gap-2 text-[11px] text-zinc-400">
-                ${log.status ? `<span class="text-zinc-200">[${escapeHtml(String(log.status))}]</span>` : ''}
+                ${log.status ? `<span>HTTP ${log.status}</span>` : ''}
                 ${log.durationMs !== null ? `<span>${log.durationMs}ms</span>` : ''}
-                ${log.cfRay ? `<span class="text-sky-400">Ray:${escapeHtml(log.cfRay)}</span>` : ''}
+                ${log.cfRay ? `<span class="text-sky-300">Ray: ${escapeHtml(log.cfRay)}</span>` : ''}
                 <span>${timeStr}</span>
               </div>
             </div>
@@ -974,19 +1346,22 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
     }
 
     function exportLogsJson() {
-      const payload = {
+      const payload = JSON.stringify({
         exportedAt: new Date().toISOString(),
         owner: state.user?.login || null,
         rateLimitRemaining: state.rateLimitRemaining,
         lastCfRay: state.lastCfRay,
         logs: state.logs
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      }, null, 2);
+
+      const blob = new Blob([payload], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `autogit-diagnostics-${Date.now()}.json`;
+      a.download = `autogit-telemetry-${Date.now()}.json`;
+      document.body.appendChild(a);
       a.click();
+      document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast('קובץ הלוגים יוצא בהצלחה', 'success');
     }
@@ -999,25 +1374,31 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
     /**
      * ============================================================================
-     * 3. 3D-SHADED LIQUID SPHERE ENGINE (Fibonacci Softmax + fBm + Burst)
+     * 3. 3D-SHADED LIQUID SPHERE ENGINE & PARTICLE BURST
      * ============================================================================
      */
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+      return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+    }
+
     const sphereCanvas = document.getElementById('liquidSphere');
-    const sphereCtx = sphereCanvas.getContext('2d', { willReadFrequently: true });
+    const sphereCtx = sphereCanvas.getContext('2d');
     const burstCanvas = document.getElementById('sphereBurstCanvas');
     const burstCtx = burstCanvas.getContext('2d');
     const headerMiniCanvas = document.getElementById('headerMiniSphere');
-    const headerMiniCtx = headerMiniCanvas.getContext('2d');
+    const headerMiniCtx = headerMiniCanvas ? headerMiniCanvas.getContext('2d') : null;
     const settingsPreviewCanvas = document.getElementById('settingsPreviewSphere');
-    const settingsPreviewCtx = settingsPreviewCanvas.getContext('2d');
+const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getContext('2d') : null;
 
-    // Offscreen low-res buffer for silky 60fps CPU fragment shading
-    const SHADER_SIZE = 128;
+// Offscreen shader buffer (116x116 for crisp 60fps 3D fluid ray-shaded rendering)
+    const SHADER_SIZE = 116;
     const offscreenCanvas = document.createElement('canvas');
     offscreenCanvas.width = SHADER_SIZE;
     offscreenCanvas.height = SHADER_SIZE;
     const offscreenCtx = offscreenCanvas.getContext('2d');
-    const imgData = offscreenCtx.createImageData(SHADER_SIZE, SHADER_SIZE);
+    const shaderImgData = offscreenCtx.createImageData(SHADER_SIZE, SHADER_SIZE);
 
     // 5 Fibonacci Sphere Anchor Directions
     const FIB_DIRS = (() => {
@@ -1025,48 +1406,312 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       const goldenAngle = Math.PI * (3 - Math.sqrt(5));
       for (let i = 0; i < 5; i++) {
         const y = 1 - (i / 4) * 2;
-        const radius = Math.sqrt(Math.max(0, 1 - y * y));
+        const r = Math.sqrt(Math.max(0, 1 - y * y));
         const theta = goldenAngle * i;
-        dirs.push([Math.cos(theta) * radius, y, Math.sin(theta) * radius]);
+        dirs.push([Math.cos(theta) * r, y, Math.sin(theta) * r]);
       }
       return dirs;
     })();
 
-    function hexToRgb(hex) {
-      const clean = (hex || '#38bdf8').replace('#', '');
-      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean.padEnd(6, '0');
-      const num = parseInt(full, 16);
-      return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
-    }
-
     const sphereAnim = {
       yaw: 0.4,
       pitch: 0.25,
-      velYaw: 0.008,
-      velPitch: 0.002,
+      velYaw: 0.0045,
+      velPitch: 0.0015,
       isDragging: false,
+      isHovered: false,
+      hoverScale: 1.0,
+      dragMoved: false,
       lastX: 0,
       lastY: 0,
-      dragDistance: 0,
       time: 0,
       currentColors: DEFAULT_PALETTES.initial.map(hexToRgb),
       targetColors: DEFAULT_PALETTES.initial.map(hexToRgb),
       particles: [],
-      shockwave: 0,
+      shockwaveRadius: 0,
+      shockwaveAlpha: 0,
       lastFaviconSync: 0
     };
 
-    function getActivePaletteForMode(mode) {
-      if (mode === 'ready') return state.config.readyPalette;
-      return DEFAULT_PALETTES[mode] || DEFAULT_PALETTES.initial;
+    function triggerSuccessBurst() {
+      sphereAnim.shockwaveRadius = 115;
+      sphereAnim.shockwaveAlpha = 0.85;
+      sphereAnim.particles = [];
+      for (let i = 0; i < 36; i++) {
+        const angle = (Math.PI * 2 * i) / 36 + (Math.random() - 0.5) * 0.2;
+        const speed = 2.0 + Math.random() * 3.8;
+        sphereAnim.particles.push({
+          x: 220 + Math.cos(angle) * 112,
+          y: 220 + Math.sin(angle) * 112,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 1.8 + Math.random() * 2.4,
+          alpha: 0.9,
+          color: i % 2 === 0 ? '#e2e8f0' : '#6ee7b7'
+        });
+      }
     }
 
-    function setSphereMode(newMode) {
-      state.sphereMode = newMode;
-      const pal = getActivePaletteForMode(newMode);
-      sphereAnim.targetColors = pal.map(hexToRgb);
+    function renderSphereFrame(now) {
+      const isBuilding = state.sphereMode === 'building';
+      const dt = isBuilding ? 0.032 : 0.014;
+      sphereAnim.time += dt;
 
-      // Update UI Elements according to state
+      if (!sphereAnim.isDragging) {
+        sphereAnim.yaw += isBuilding ? 0.024 : sphereAnim.velYaw;
+        sphereAnim.pitch += isBuilding ? 0.01 : sphereAnim.velPitch;
+        // Gently damp excess drag velocity back to calm ambient drift
+        sphereAnim.velYaw += (0.0045 - sphereAnim.velYaw) * 0.03;
+        sphereAnim.velPitch += (0.0015 - sphereAnim.velPitch) * 0.03;
+      }
+
+      // Smoothly interpolate hover scale inside rAF (prevents CSS transform fighting)
+      const targetHover = sphereAnim.isDragging ? 0.985 : (sphereAnim.isHovered ? 1.028 : 1.0);
+      sphereAnim.hoverScale += (targetHover - sphereAnim.hoverScale) * 0.12;
+
+      // Smoothly interpolate 5-stop colors
+      for (let c = 0; c < 5; c++) {
+        for (let ch = 0; ch < 3; ch++) {
+          sphereAnim.currentColors[c][ch] += (sphereAnim.targetColors[c][ch] - sphereAnim.currentColors[c][ch]) * 0.055;
+        }
+      }
+
+      const data = shaderImgData.data;
+      const half = SHADER_SIZE * 0.5;
+      const invHalf = 1 / (half - 1.5);
+      const t = sphereAnim.time;
+
+      const cosY = Math.cos(sphereAnim.yaw), sinY = Math.sin(sphereAnim.yaw);
+      const cosP = Math.cos(sphereAnim.pitch), sinP = Math.sin(sphereAnim.pitch);
+
+      // Drifting key light
+      const lx = Math.cos(t * 0.5) * 0.55;
+      const ly = -0.58 + Math.sin(t * 0.4) * 0.15;
+      const lz = 0.72;
+      const lLen = Math.hypot(lx, ly, lz);
+      const lightDir = [lx / lLen, ly / lLen, lz / lLen];
+
+      for (let py = 0; py < SHADER_SIZE; py++) {
+        const ny = (py - half) * invHalf;
+        const ny2 = ny * ny;
+        for (let px = 0; px < SHADER_SIZE; px++) {
+          const nx = (px - half) * invHalf;
+          const r2 = nx * nx + ny2;
+          const idx = (py * SHADER_SIZE + px) * 4;
+
+          if (r2 > 1.0) {
+            data[idx + 3] = 0;
+            continue;
+          }
+
+          const nz = Math.sqrt(Math.max(0, 1.0 - r2));
+          // Edge anti-aliasing
+          const edgeAlpha = r2 > 0.94 ? Math.max(0, (1.0 - r2) / 0.06) : 1.0;
+
+          // Rotate 3D normal by pitch & yaw
+          const y1 = ny * cosP - nz * sinP;
+          const z1 = ny * sinP + nz * cosP;
+          const rx = nx * cosY + z1 * sinY;
+          const ry = y1;
+          const rz = -nx * sinY + z1 * cosY;
+
+          // 3-octave trigonometric fBm fluid turbulence
+          const w1 = Math.sin(rx * 3.1 + t * 1.1) * Math.cos(ry * 3.1 - t * 0.9) * Math.sin(rz * 3.1 + t * 0.7);
+          const w2 = 0.5 * Math.sin(rx * 6.2 - t * 1.4 + w1 * 2.2) * Math.cos(rz * 5.8 + t * 1.2);
+          const w3 = 0.25 * Math.cos(ry * 11.0 + t * 2.0 + w2 * 3.0);
+          const warp = w1 + w2 + w3;
+
+          const wx = rx + warp * 0.34;
+          const wy = ry - warp * 0.28;
+          const wz = rz + warp * 0.31;
+
+          // Softmax blend across 5 Fibonacci anchors
+          let wSum = 0;
+          let cr = 0, cg = 0, cb = 0;
+          for (let i = 0; i < 5; i++) {
+            const dot = wx * FIB_DIRS[i][0] + wy * FIB_DIRS[i][1] + wz * FIB_DIRS[i][2];
+            const weight = Math.exp(dot * 2.65);
+            wSum += weight;
+            cr += sphereAnim.currentColors[i][0] * weight;
+            cg += sphereAnim.currentColors[i][1] * weight;
+            cb += sphereAnim.currentColors[i][2] * weight;
+          }
+          cr /= wSum;
+          cg /= wSum;
+          cb /= wSum;
+
+          // Diffuse + Specular + Fresnel Rim Lighting
+          const diff = Math.max(0.18, nx * lightDir[0] + ny * lightDir[1] + nz * lightDir[2]);
+          const hx = lightDir[0];
+          const hy = lightDir[1];
+          const hz = lightDir[2] + 1.0;
+          const hLen = Math.hypot(hx, hy, hz);
+          const specDot = Math.max(0, (nx * hx + ny * hy + nz * hz) / hLen);
+          const spec = Math.pow(specDot, 28) * 165;
+          const fresnel = Math.pow(1.0 - nz, 3.0) * 95;
+
+          data[idx]     = Math.min(255, cr * (0.48 + diff * 0.75) + spec + fresnel * 0.65);
+          data[idx + 1] = Math.min(255, cg * (0.48 + diff * 0.75) + spec + fresnel * 0.85);
+          data[idx + 2] = Math.min(255, cb * (0.48 + diff * 0.75) + spec + fresnel);
+          data[idx + 3] = Math.round(edgeAlpha * 255);
+        }
+      }
+
+      offscreenCtx.putImageData(shaderImgData, 0, 0);
+
+      // Draw Main Sphere
+      sphereCtx.clearRect(0, 0, sphereCanvas.width, sphereCanvas.height);
+      const breathe = (isBuilding ? 1 + Math.sin(t * 3.8) * 0.028 : 1 + Math.sin(t * 1.4) * 0.01) * sphereAnim.hoverScale;
+      const drawSize = sphereCanvas.width * breathe;
+      const offset = (sphereCanvas.width - drawSize) * 0.5;
+      sphereCtx.drawImage(offscreenCanvas, offset, offset, drawSize, drawSize);
+
+      // Draw Mini Spheres (Header & Settings)
+      if (headerMiniCtx) {
+        headerMiniCtx.clearRect(0, 0, 44, 44);
+        headerMiniCtx.drawImage(offscreenCanvas, 0, 0, 44, 44);
+      }
+      if (settingsPreviewCtx) {
+        settingsPreviewCtx.clearRect(0, 0, 84, 84);
+        settingsPreviewCtx.drawImage(offscreenCanvas, 0, 0, 84, 84);
+      }
+      document.querySelectorAll('.pair-mini-sphere').forEach((cvs) => {
+        const ctx = cvs.getContext('2d');
+        if (!ctx) return;
+        ctx.clearRect(0, 0, cvs.width, cvs.height);
+        ctx.drawImage(offscreenCanvas, 0, 0, cvs.width, cvs.height);
+      });
+
+      // Draw Particle Burst & Shockwave on Success
+      burstCtx.clearRect(0, 0, burstCanvas.width, burstCanvas.height);
+      if (sphereAnim.shockwaveAlpha > 0.01) {
+        burstCtx.save();
+        burstCtx.beginPath();
+        burstCtx.arc(220, 220, sphereAnim.shockwaveRadius, 0, Math.PI * 2);
+        burstCtx.strokeStyle = `rgba(52, 211, 153, ${sphereAnim.shockwaveAlpha})`;
+        burstCtx.lineWidth = 3;
+        burstCtx.stroke();
+        burstCtx.restore();
+        sphereAnim.shockwaveRadius += 5.5;
+        sphereAnim.shockwaveAlpha *= 0.92;
+      }
+
+      if (sphereAnim.particles.length) {
+        burstCtx.save();
+        burstCtx.globalCompositeOperation = 'lighter';
+        for (let i = sphereAnim.particles.length - 1; i >= 0; i--) {
+          const p = sphereAnim.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.96;
+          p.vy *= 0.96;
+          p.alpha -= 0.022;
+          if (p.alpha <= 0) {
+            sphereAnim.particles.splice(i, 1);
+            continue;
+          }
+          burstCtx.globalAlpha = p.alpha;
+          burstCtx.fillStyle = p.color;
+          burstCtx.beginPath();
+          burstCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          burstCtx.fill();
+        }
+        burstCtx.restore();
+      }
+
+      // Sync Live Favicon & PWA Icon every ~1.2s
+      if (now - sphereAnim.lastFaviconSync > 1200) {
+        sphereAnim.lastFaviconSync = now;
+        syncDynamicFaviconAndManifest();
+      }
+
+      requestAnimationFrame(renderSphereFrame);
+    }
+
+    function syncDynamicFaviconAndManifest() {
+      try {
+        const iconUrl = offscreenCanvas.toDataURL('image/png');
+        const fav = document.getElementById('dynamic-favicon');
+        const apple = document.getElementById('dynamic-apple-icon');
+        if (fav) fav.href = iconUrl;
+        if (apple) apple.href = iconUrl;
+
+        const manifestEl = document.getElementById('dynamic-manifest');
+        if (manifestEl && !manifestEl.dataset.initialized) {
+          manifestEl.dataset.initialized = '1';
+          const manifestObj = {
+            name: 'AutoGit Studio',
+            short_name: 'AutoGit',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#050507',
+            theme_color: '#050507',
+            icons: [{ src: iconUrl, sizes: '116x116', type: 'image/png' }]
+          };
+          const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+          manifestEl.href = URL.createObjectURL(blob);
+        }
+      } catch (_) {}
+    }
+
+    // Sphere Drag & Tap Interaction
+    const sphereStageEl = document.getElementById('sphereStage');
+    sphereStageEl.addEventListener('pointerenter', () => {
+      sphereAnim.isHovered = true;
+    });
+    sphereStageEl.addEventListener('pointerleave', () => {
+      sphereAnim.isHovered = false;
+    });
+    sphereStageEl.addEventListener('pointerdown', (e) => {
+      sphereAnim.isDragging = true;
+      sphereAnim.dragMoved = false;
+      sphereAnim.lastX = e.clientX;
+      sphereAnim.lastY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!sphereAnim.isDragging) return;
+      const dx = e.clientX - sphereAnim.lastX;
+      const dy = e.clientY - sphereAnim.lastY;
+      if (Math.hypot(dx, dy) > 4) sphereAnim.dragMoved = true;
+      sphereAnim.yaw += dx * 0.011;
+      sphereAnim.pitch += dy * 0.011;
+      sphereAnim.velYaw = dx * 0.0025;
+      sphereAnim.velPitch = dy * 0.0025;
+      sphereAnim.lastX = e.clientX;
+      sphereAnim.lastY = e.clientY;
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (sphereAnim.isDragging && !sphereAnim.dragMoved) {
+        handleSphereTap();
+      }
+      sphereAnim.isDragging = false;
+    });
+
+    function handleSphereTap() {
+      if (state.sphereMode === 'initial') {
+        setSphereMode('awake');
+        setTimeout(() => document.getElementById('pat-input')?.focus(), 120);
+      } else if (state.sphereMode === 'awake') {
+        document.getElementById('pat-input')?.focus();
+      } else if (state.sphereMode === 'ready') {
+        document.getElementById('app-password-input')?.focus();
+      } else if (state.sphereMode === 'success' || state.sphereMode === 'error') {
+        setSphereMode('ready');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 4. SPHERE STATE MACHINE & FLOATING BOTTOM DOCK CONTROLLER
+     * ============================================================================
+     */
+    function setSphereMode(mode) {
+      state.sphereMode = mode;
+      const paletteHexes = mode === 'ready' ? state.config.readyPalette : (DEFAULT_PALETTES[mode] || DEFAULT_PALETTES.initial);
+      sphereAnim.targetColors = paletteHexes.map(hexToRgb);
+
       const titleEl = document.getElementById('sphere-state-title');
       const descEl = document.getElementById('sphere-state-desc');
       const patForm = document.getElementById('pat-pill-form');
@@ -1079,43 +1724,37 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       provForm.classList.add('hidden');
       buildCard.classList.add('hidden');
       resCard.classList.add('hidden');
+      dock.classList.remove('dock-awake', 'dock-ready');
 
-      if (newMode === 'initial') {
+      if (mode === 'initial') {
         titleEl.textContent = 'מוכן להתחלה';
         descEl.textContent = 'הקש על הספירה כדי להעיר את הסטודיו ולהתחבר ל-GitHub';
-        dock.classList.remove('dock-awake', 'dock-ready');
-      } else if (newMode === 'awake') {
+      } else if (mode === 'awake') {
         titleEl.textContent = 'הזדהות מול GitHub';
         descEl.textContent = 'הזן Personal Access Token (נשמר מקומית בדפדפן בלבד)';
         patForm.classList.remove('hidden');
         dock.classList.add('dock-awake');
-        dock.classList.remove('dock-ready');
-        setTimeout(() => document.getElementById('pat-input')?.focus(), 120);
-      } else if (newMode === 'ready') {
-        titleEl.textContent = 'הקמת אפליקציית Full-Stack';
-        descEl.textContent = 'בחר סיסמה ליצירת זוג מאגרים מוצפן ופריסה חיה ב-GitHub Pages';
+      } else if (mode === 'ready') {
+        titleEl.textContent = 'סטודיו מוכן ליצירה';
+        descEl.textContent = 'הזן סיסמת הצפנה להקמת זוג מאגרי Full-Stack מוצפן ב-GitHub';
         provForm.classList.remove('hidden');
-        dock.classList.remove('dock-awake');
         dock.classList.add('dock-ready');
-        updateDockIndicator();
-      } else if (newMode === 'building') {
-        titleEl.textContent = 'בונה ומצפין תשתית...';
-        descEl.textContent = 'משכפל תבניות אטומית ומזריק SALTED_VAULT מוצפן';
+        requestAnimationFrame(() => updateDockIndicator(true));
+      } else if (mode === 'building') {
+        titleEl.textContent = 'מקים תשתית Full-Stack';
+        descEl.textContent = 'משכפל תבניות, מצפין SALTED_VAULT ומפעיל GitHub Pages...';
         buildCard.classList.remove('hidden');
-        dock.classList.remove('dock-awake');
         dock.classList.add('dock-ready');
-      } else if (newMode === 'success') {
-        titleEl.textContent = 'הפרויקט באוויר!';
-        descEl.textContent = 'ה-Backend הפרטי וה-Frontend הציבורי מסונכרנים ומוצפנים';
+      } else if (mode === 'success') {
+        titleEl.textContent = 'המערכת באוויר!';
+        descEl.textContent = 'זוג המאגרים הוקם והוצפן בהצלחה ללא שרת';
         resCard.classList.remove('hidden');
-        dock.classList.remove('dock-awake');
         dock.classList.add('dock-ready');
         triggerSuccessBurst();
-      } else if (newMode === 'error') {
-        titleEl.textContent = 'אירעה שגיאה בתהליך';
-        descEl.textContent = 'בדוק את פרטי החיבור או את לשונית הלוגים למידע נוסף';
+      } else if (mode === 'error') {
+        titleEl.textContent = 'אירעה שגיאה';
+        descEl.textContent = 'בדוק את הפרטים או את הלוגים והקש על הספירה לניסיון חוזר';
         if (state.user) {
-          provForm.classList.remove('hidden');
           dock.classList.add('dock-ready');
         } else {
           patForm.classList.remove('hidden');
@@ -1124,361 +1763,147 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       }
     }
 
-    function triggerSuccessBurst() {
-      sphereAnim.shockwave = 1.0;
-      sphereAnim.particles = [];
-      const palette = sphereAnim.targetColors;
-      for (let i = 0; i < 42; i++) {
-        const angle = (Math.PI * 2 * i) / 42 + (Math.random() - 0.5) * 0.25;
-        const speed = 2.4 + Math.random() * 4.8;
-        const col = palette[i % palette.length];
-        sphereAnim.particles.push({
-          x: 220,
-          y: 220,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          radius: 2 + Math.random() * 3.5,
-          alpha: 1,
-          color: `rgb(${col[0]}, ${col[1]}, ${col[2]})`
-        });
-      }
-    }
-
-    // 3-Octave Trigonometric fBm Fluid Turbulence
-    function trigFbm(x, y, z, t) {
-      let val = 0;
-      let amp = 0.55;
-      let freq = 1.65;
-      for (let o = 0; o < 3; o++) {
-        val += amp * (
-          Math.sin(x * freq + t * 1.1 + Math.cos(y * freq - t * 0.8)) *
-          Math.cos(z * freq + t * 0.9)
-        );
-        freq *= 2.05;
-        amp *= 0.48;
-      }
-      return val;
-    }
-
-    function renderSphereFrame(timestamp) {
-      const isBuilding = state.sphereMode === 'building';
-      const dt = isBuilding ? 0.042 : 0.016;
-      sphereAnim.time += dt;
-
-      // Smoothly interpolate 5-stop colors
-      for (let i = 0; i < 5; i++) {
-        for (let c = 0; c < 3; c++) {
-          sphereAnim.currentColors[i][c] += (sphereAnim.targetColors[i][c] - sphereAnim.currentColors[i][c]) * 0.06;
-        }
-      }
-
-      // Spin physics
-      if (!sphereAnim.isDragging) {
-        const targetVelYaw = isBuilding ? 0.055 : 0.009;
-        sphereAnim.velYaw += (targetVelYaw - sphereAnim.velYaw) * 0.05;
-        sphereAnim.velPitch *= 0.94;
-        sphereAnim.yaw += sphereAnim.velYaw;
-        sphereAnim.pitch += sphereAnim.velPitch;
-      }
-
-      // Breathing scale
-      const breathAmp = isBuilding ? 0.048 : 0.018;
-      const breathSpeed = isBuilding ? 4.2 : 1.7;
-      const breath = 1 + Math.sin(sphereAnim.time * breathSpeed) * breathAmp;
-
-      const cosY = Math.cos(sphereAnim.yaw);
-      const sinY = Math.sin(sphereAnim.yaw);
-      const cosP = Math.cos(sphereAnim.pitch);
-      const sinP = Math.sin(sphereAnim.pitch);
-
-      // Drifting Key Light
-      const lx = Math.cos(sphereAnim.time * 0.55) * 0.55;
-      const ly = -0.58 + Math.sin(sphereAnim.time * 0.4) * 0.15;
-      const lz = 0.72;
-      const lLen = Math.hypot(lx, ly, lz);
-      const keyL = [lx / lLen, ly / lLen, lz / lLen];
-
-      const data = imgData.data;
-      const half = SHADER_SIZE * 0.5;
-      const invR = 1 / (half * 0.94);
-
-      for (let py = 0; py < SHADER_SIZE; py++) {
-        const ny0 = (py - half) * invR;
-        for (let px = 0; px < SHADER_SIZE; px++) {
-          const nx0 = (px - half) * invR;
-          const r2 = nx0 * nx0 + ny0 * ny0;
-          const idx = (py * SHADER_SIZE + px) * 4;
-
-          if (r2 > 1.0) {
-            data[idx + 3] = 0;
-            continue;
-          }
-
-          const nz0 = Math.sqrt(1.0 - r2);
-
-          // Rotate normal by pitch & yaw
-          const y1 = ny0 * cosP - nz0 * sinP;
-          const z1 = ny0 * sinP + nz0 * cosP;
-          const rx = nx0 * cosY + z1 * sinY;
-          const rz = -nx0 * sinY + z1 * cosY;
-          const ry = y1;
-
-          // Domain-warped fluid turbulence
-          const warp = trigFbm(rx, ry, rz, sphereAnim.time);
-          const wx = rx + warp * 0.42;
-          const wy = ry - warp * 0.36;
-          const wz = rz + warp * 0.38;
-
-          // Softmax blend across 5 Fibonacci anchors
-          let wSum = 0;
-          let rAcc = 0, gAcc = 0, bAcc = 0;
-          const sharpness = 3.1;
-          for (let i = 0; i < 5; i++) {
-            const d = wx * FIB_DIRS[i][0] + wy * FIB_DIRS[i][1] + wz * FIB_DIRS[i][2];
-            const w = Math.exp(d * sharpness);
-            wSum += w;
-            rAcc += sphereAnim.currentColors[i][0] * w;
-            gAcc += sphereAnim.currentColors[i][1] * w;
-            bAcc += sphereAnim.currentColors[i][2] * w;
-          }
-
-          let r = rAcc / wSum;
-          let g = gAcc / wSum;
-          let b = bAcc / wSum;
-
-          // Diffuse + Specular + Fresnel Rim Lighting
-          const ndotl = Math.max(0, nx0 * keyL[0] + ny0 * keyL[1] + nz0 * keyL[2]);
-          const diffuse = 0.42 + 0.68 * ndotl;
-
-          // Half-vector specular
-          const hx = keyL[0];
-          const hy = keyL[1];
-          const hz = keyL[2] + 1.0;
-          const hLen = Math.hypot(hx, hy, hz);
-          const ndoth = Math.max(0, (nx0 * hx + ny0 * hy + nz0 * hz) / hLen);
-          const spec = Math.pow(ndoth, 28) * 145;
-
-          // Fresnel Rim Glow
-          const fresnel = Math.pow(1.0 - nz0, 3.1);
-          const rimR = sphereAnim.currentColors[1][0] * 0.75 + 75;
-          const rimG = sphereAnim.currentColors[1][1] * 0.75 + 85;
-          const rimB = sphereAnim.currentColors[1][2] * 0.75 + 105;
-
-          // Subsurface inner caustic glow
-          const caustic = Math.max(0, warp) * 36;
-
-          r = Math.min(255, r * diffuse + spec + fresnel * rimR * 0.72 + caustic);
-          g = Math.min(255, g * diffuse + spec + fresnel * rimG * 0.72 + caustic);
-          b = Math.min(255, b * diffuse + spec + fresnel * rimB * 0.78 + caustic);
-
-          // Anti-aliased edge
-          const edgeAlpha = r2 > 0.94 ? Math.max(0, (1.0 - r2) / 0.06) : 1.0;
-
-          data[idx] = r;
-          data[idx + 1] = g;
-          data[idx + 2] = b;
-          data[idx + 3] = Math.round(edgeAlpha * 255);
-        }
-      }
-
-      offscreenCtx.putImageData(imgData, 0, 0);
-
-      // Draw Main Sphere
-      const cw = sphereCanvas.width;
-      const ch = sphereCanvas.height;
-      sphereCtx.clearRect(0, 0, cw, ch);
-      sphereCtx.save();
-      sphereCtx.translate(cw / 2, ch / 2);
-      sphereCtx.scale(breath, breath);
-      sphereCtx.drawImage(offscreenCanvas, -cw / 2, -ch / 2, cw, ch);
-      sphereCtx.restore();
-
-      // Draw Header Mini Sphere
-      headerMiniCtx.clearRect(0, 0, 44, 44);
-      headerMiniCtx.drawImage(offscreenCanvas, 0, 0, 44, 44);
-
-      // Draw Settings Preview Sphere if visible
-      if (state.activeTab === 'settings') {
-        settingsPreviewCtx.clearRect(0, 0, 84, 84);
-        settingsPreviewCtx.drawImage(offscreenCanvas, 0, 0, 84, 84);
-      }
-
-      // Render Additive Shockwave & 42-Particle Burst
-      burstCtx.clearRect(0, 0, 440, 440);
-      if (sphereAnim.shockwave > 0.01) {
-        burstCtx.save();
-        burstCtx.globalCompositeOperation = 'lighter';
-        const radius = 120 + (1 - sphereAnim.shockwave) * 95;
-        burstCtx.beginPath();
-        burstCtx.arc(220, 220, radius, 0, Math.PI * 2);
-        burstCtx.strokeStyle = `rgba(52, 211, 153, ${sphereAnim.shockwave * 0.65})`;
-        burstCtx.lineWidth = 6 * sphereAnim.shockwave;
-        burstCtx.stroke();
-        burstCtx.restore();
-        sphereAnim.shockwave *= 0.92;
-      }
-
-      if (sphereAnim.particles.length > 0) {
-        burstCtx.save();
-        burstCtx.globalCompositeOperation = 'lighter';
-        for (let i = sphereAnim.particles.length - 1; i >= 0; i--) {
-          const p = sphereAnim.particles[i];
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vx *= 0.95;
-          p.vy *= 0.95;
-          p.alpha -= 0.018;
-          if (p.alpha <= 0) {
-            sphereAnim.particles.splice(i, 1);
-            continue;
-          }
-          burstCtx.globalAlpha = p.alpha;
-          burstCtx.fillStyle = p.color;
-          burstCtx.beginPath();
-          burstCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-          burstCtx.fill();
-        }
-        burstCtx.restore();
-      }
-
-      // Periodically sync live sphere frame to browser favicon & PWA icons
-      if (timestamp - sphereAnim.lastFaviconSync > 2500) {
-        sphereAnim.lastFaviconSync = timestamp;
-        syncDynamicFaviconAndManifest();
-      }
-
-      requestAnimationFrame(renderSphereFrame);
-    }
-
-    function syncDynamicFaviconAndManifest() {
-      try {
-        const iconCanvas = document.createElement('canvas');
-        iconCanvas.width = 64;
-        iconCanvas.height = 64;
-        const ictx = iconCanvas.getContext('2d');
-        ictx.drawImage(offscreenCanvas, 0, 0, 64, 64);
-        const dataUrl = iconCanvas.toDataURL('image/png');
-
-        document.getElementById('dynamic-favicon').href = dataUrl;
-        document.getElementById('dynamic-apple-icon').href = dataUrl;
-
-        const manifest = {
-          name: 'AutoGit — Full-Stack Studio',
-          short_name: 'AutoGit',
-          start_url: '.',
-          display: 'standalone',
-          background_color: '#050507',
-          theme_color: '#050507',
-          icons: [{ src: dataUrl, sizes: '64x64', type: 'image/png' }]
-        };
-        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
-        const manifestEl = document.getElementById('dynamic-manifest');
-        if (manifestEl.dataset.prevUrl) URL.revokeObjectURL(manifestEl.dataset.prevUrl);
-        manifestEl.href = manifestUrl;
-        manifestEl.dataset.prevUrl = manifestUrl;
-      } catch (_) {}
-    }
-
-    // Sphere Pointer Drag & Tap Interaction
-    const sphereStageEl = document.getElementById('sphereStage');
-    sphereStageEl.addEventListener('pointerdown', (e) => {
-      sphereAnim.isDragging = true;
-      sphereAnim.lastX = e.clientX;
-      sphereAnim.lastY = e.clientY;
-      sphereAnim.dragDistance = 0;
-      sphereStageEl.setPointerCapture(e.pointerId);
-    });
-
-    sphereStageEl.addEventListener('pointermove', (e) => {
-      if (!sphereAnim.isDragging) return;
-      const dx = e.clientX - sphereAnim.lastX;
-      const dy = e.clientY - sphereAnim.lastY;
-      sphereAnim.lastX = e.clientX;
-      sphereAnim.lastY = e.clientY;
-      sphereAnim.dragDistance += Math.hypot(dx, dy);
-      sphereAnim.yaw += dx * 0.012;
-      sphereAnim.pitch = Math.max(-1.2, Math.min(1.2, sphereAnim.pitch + dy * 0.012));
-      sphereAnim.velYaw = dx * 0.008;
-      sphereAnim.velPitch = dy * 0.008;
-    });
-
-    sphereStageEl.addEventListener('pointerup', (e) => {
-      if (!sphereAnim.isDragging) return;
-      sphereAnim.isDragging = false;
-      sphereStageEl.releasePointerCapture(e.pointerId);
-
-      // Tap gesture (< 8px drag)
-      if (sphereAnim.dragDistance < 8) {
-        if (state.sphereMode === 'initial') {
-          setSphereMode('awake');
-        } else if (state.sphereMode === 'awake') {
-          document.getElementById('pat-input')?.focus();
-        } else if (state.sphereMode === 'ready') {
-          document.getElementById('app-password-input')?.focus();
-        }
-      }
-    });
-
-    /**
-     * ============================================================================
-     * 4. FLOATING LIQUID GLASS DOCK & HORIZONTAL SCRUB GESTURE
-     * ============================================================================
-     */
-    const dockTrack = document.getElementById('dock-pill-track');
-    const dockIndicator = document.getElementById('dock-indicator');
-    const dockButtons = Array.from(document.querySelectorAll('.dock-tab-btn'));
-
-    function updateDockIndicator() {
-      const activeBtn = dockButtons.find(b => b.dataset.tab === state.activeTab);
-      if (!activeBtn) return;
-      dockIndicator.style.left = `${activeBtn.offsetLeft}px`;
-      dockIndicator.style.width = `${activeBtn.offsetWidth}px`;
-    }
-
-    function switchTab(tabName) {
-      if (!state.user && tabName !== 'create') {
-        showToast('יש להתחבר עם טוקן GitHub תחילה', 'info');
+    function switchTab(tabId) {
+      if (!state.user && tabId !== 'create') {
+        showToast('יש להתחבר עם GitHub PAT תחילה', 'info');
         return;
       }
-      state.activeTab = tabName;
-      document.querySelectorAll('.tab-view').forEach(sec => {
-        sec.classList.toggle('active', sec.id === `tab-${tabName}`);
-      });
-      dockButtons.forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === tabName);
-      });
-      updateDockIndicator();
+      state.activeTab = tabId;
 
-      if (tabName === 'repos' && state.repos.length === 0) {
-        loadRepositories(false);
+      document.querySelectorAll('.tab-view').forEach(sec => {
+        sec.classList.toggle('active', sec.id === `tab-${tabId}`);
+      });
+
+      document.querySelectorAll('.dock-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabId);
+      });
+
+      updateDockIndicator(false);
+
+      if (tabId === 'repos') {
+        requestAnimationFrame(() => updateRepoFilterIndicator(true));
+        if (!state.repos.length) loadRepositories(false);
+      }
+      if (tabId === 'settings') checkWorkerAndAppHealth();
+    }
+
+    function updateDockIndicator(instant = false) {
+      const activeBtn = document.querySelector(`.dock-tab-btn[data-tab="${state.activeTab}"]`);
+      const track = document.getElementById('dock-pill-track');
+      const indicator = document.getElementById('dock-indicator');
+      if (!activeBtn || !track || !indicator) return;
+
+      const trackRect = track.getBoundingClientRect();
+      const btnRect = activeBtn.getBoundingClientRect();
+      if (!trackRect.width || !btnRect.width) return;
+
+      // Normalize against any scroll-collapse CSS scale transform on #floating-bottom-dock
+      const scaleX = track.offsetWidth ? trackRect.width / track.offsetWidth : 1;
+      const width = btnRect.width / scaleX;
+      const offsetX = (btnRect.left - trackRect.left) / scaleX;
+
+      if (instant) {
+        indicator.style.transition = 'none';
+      }
+      indicator.style.width = `${width}px`;
+      indicator.style.transform = `translate3d(${offsetX}px, 0, 0)`;
+      if (instant) {
+        indicator.getBoundingClientRect();
+        indicator.style.transition = '';
       }
     }
 
-    dockButtons.forEach(btn => {
+    function updateRepoFilterIndicator(instant = false) {
+      const activeBtn = document.querySelector(`.repo-filter-btn[data-filter="${state.repoFilter}"]`);
+      const track = document.getElementById('repo-filter-track');
+      const indicator = document.getElementById('repo-filter-indicator');
+      if (!activeBtn || !track || !indicator) return;
+
+      const trackRect = track.getBoundingClientRect();
+      const btnRect = activeBtn.getBoundingClientRect();
+      if (!trackRect.width || !btnRect.width) return;
+
+      const width = btnRect.width;
+      const offsetX = btnRect.left - trackRect.left;
+
+      if (instant) {
+        indicator.style.transition = 'none';
+      }
+      indicator.style.width = `${width}px`;
+      indicator.style.transform = `translate3d(${offsetX}px, 0, 0)`;
+      if (instant) {
+        indicator.getBoundingClientRect();
+        indicator.style.transition = '';
+      }
+    }
+
+    if (window.ResizeObserver) {
+      const navResizeObserver = new ResizeObserver(() => {
+        updateDockIndicator(true);
+        updateRepoFilterIndicator(true);
+      });
+      const dockEl = document.getElementById('dock-pill-track');
+      const filterEl = document.getElementById('repo-filter-track');
+      if (dockEl) navResizeObserver.observe(dockEl);
+      if (filterEl) navResizeObserver.observe(filterEl);
+    }
+
+    // Dock Click & Horizontal Touch/Mouse Scrub Gesture
+    const dockTrack = document.getElementById('dock-pill-track');
+    let isScrubbingDock = false;
+
+    document.querySelectorAll('.dock-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
-    // Horizontal Scrub Gesture across Dock Tabs
-    let isScrubbingDock = false;
     dockTrack.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button[onclick]')) return;
-      isScrubbingDock = true;
+      if (e.target.closest('.dock-tab-btn')) isScrubbingDock = true;
     });
-    window.addEventListener('pointermove', (e) => {
-      if (!isScrubbingDock || !state.user) return;
-      const hoveredBtn = dockButtons.find(btn => {
+
+    dockTrack.addEventListener('pointermove', (e) => {
+      if (!isScrubbingDock) return;
+      const btns = Array.from(document.querySelectorAll('.dock-tab-btn'));
+      for (const btn of btns) {
         const rect = btn.getBoundingClientRect();
-        return e.clientX >= rect.left && e.clientX <= rect.right;
-      });
-      if (hoveredBtn && hoveredBtn.dataset.tab !== state.activeTab) {
-        switchTab(hoveredBtn.dataset.tab);
+        if (e.clientX >= rect.left && e.clientX <= rect.right) {
+          if (state.activeTab !== btn.dataset.tab) switchTab(btn.dataset.tab);
+          break;
+        }
       }
     });
+
     window.addEventListener('pointerup', () => {
       isScrubbingDock = false;
     });
-    window.addEventListener('resize', updateDockIndicator);
+    window.addEventListener('resize', () => {
+      updateDockIndicator(true);
+      updateRepoFilterIndicator(true);
+    });
+
+    // Interactive Specular Highlight Tracking (.interactive(true) pointer light dispersion)
+    window.addEventListener('pointermove', (e) => {
+      const target = e.target.closest('.glass-btn, .liquid-btn-primary, .liquid-pill, .dock-pill, .liquid-glass');
+      if (!target) return;
+      const rect = target.getBoundingClientRect();
+      const xPct = Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100));
+      const yPct = Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100));
+      target.style.setProperty('--specular-x', `${xPct.toFixed(1)}%`);
+      target.style.setProperty('--specular-y', `${yPct.toFixed(1)}%`);
+    }, { passive: true });
+
+    // Scroll-Edge Dynamic Dock Collapse (scrollView.bottomEdgeEffect)
+    let lastScrollY = window.scrollY;
+    window.addEventListener('scroll', () => {
+      const dock = document.getElementById('floating-bottom-dock');
+      if (!dock || !dock.classList.contains('dock-ready')) return;
+      const currentY = window.scrollY;
+      if (currentY > lastScrollY + 14 && currentY > 80) {
+        dock.classList.add('dock-scrolled');
+      } else if (currentY < lastScrollY - 10 || currentY <= 40) {
+        dock.classList.remove('dock-scrolled');
+      }
+      lastScrollY = currentY;
+    }, { passive: true });
 
     /**
      * ============================================================================
@@ -1497,7 +1922,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       };
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
-      const res = await fetch(url, { ...options, headers });
+      const res = await fetch(url, { cache: 'no-store', ...options, headers });
       const durationMs = Math.round(performance.now() - start);
       const remaining = res.headers.get('x-ratelimit-remaining');
       if (remaining !== null) state.rateLimitRemaining = remaining;
@@ -1776,11 +2201,11 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
      * ============================================================================
      */
     function generateProjectSlug(length = 11) {
-      const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
       const bytes = new Uint8Array(length);
       crypto.getRandomValues(bytes);
-      let slug = 'app-';
-      for (let i = 0; i < length - 4; i++) {
+      let slug = '';
+      for (let i = 0; i < length; i++) {
         slug += alphabet[bytes[i] % alphabet.length];
       }
       return slug;
@@ -1902,138 +2327,198 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         const vaultSnippet = `const SALTED_VAULT = ${JSON.stringify(vaultObj)};`;
 
         // Step 4: Inject SALTED_VAULT into {slug}_Frontend/index.html
-        setBuildingProgress(88, `מזריק SALTED_VAULT לתוך ${frontendRepo}/index.html...`);
+        setBuildingProgress(88, `מזריק SALTED_VAULT ומעדכן README.md...`);
         await injectVaultIntoFrontend(owner, frontendRepo, vaultSnippet, saltedHash);
+        await hydrateProvisionedReadmes(owner, slug, backendRepo, frontendRepo, workerBase);
 
         // Step 5: Enable GitHub Pages on main branch
-        setBuildingProgress(96, 'מפעיל GitHub Pages על ענף main...');
-        await new Promise(r => setTimeout(r, 700 + Math.random() * 600));
-        await enableGitHubPages(owner, frontendRepo);
+        setBuildingProgress(96, `מפעיל GitHub Pages עבור ${frontendRepo}...`);
+        await enableGitHubPages(owner, frontendRepo, 'main');
 
-        setBuildingProgress(100, 'הושלם בהצלחה!');
+        // Populate Result Card
+        const livePagesUrl = `https://${owner.toLowerCase()}.github.io/${frontendRepo}/`;
+        document.getElementById('result-slug-subtitle').textContent = `${slug} (${backendRepo} + ${frontendRepo})`;
+        const pagesLink = document.getElementById('result-pages-url');
+        pagesLink.href = livePagesUrl;
+        pagesLink.textContent = livePagesUrl;
+
+        const backendLink = document.getElementById('result-backend-url');
+        backendLink.href = `https://github.com/${owner}/${backendRepo}`;
+        backendLink.textContent = `${owner}/${backendRepo}`;
+
+        document.getElementById('result-salted-hash').textContent = saltedHash;
         document.getElementById('app-password-input').value = '';
 
-        const pagesUrl = `https://${owner.toLowerCase()}.github.io/${frontendRepo}/`;
-        const backendUrl = `https://github.com/${owner}/${backendRepo}`;
-
-        document.getElementById('result-slug-subtitle').textContent = `${slug} • Paired Full-Stack`;
-        document.getElementById('result-pages-url').href = pagesUrl;
-        document.getElementById('result-pages-url').textContent = pagesUrl;
-        document.getElementById('result-backend-url').href = backendUrl;
-        document.getElementById('result-backend-url').textContent = `${owner}/${backendRepo}`;
-        document.getElementById('result-salted-hash').textContent = saltedHash;
-
+        setBuildingProgress(100, 'הושלם בהצלחה!');
+        setSphereMode('success');
         addLog({
           level: 'success',
-          source: 'PROVISIONER',
-          action: `Provisioned ${slug} from templates`,
-          status: 201,
-          details: `Templates: ${beTemplate}, ${feTemplate} | Frontend: ${pagesUrl}`
+          source: 'PROVISION',
+          action: `Provisioned ${slug}`,
+          status: 200,
+          details: `Created ${backendRepo} + ${frontendRepo} with AES-GCM SALTED_VAULT`
         });
 
-        setSphereMode('success');
         loadRepositories(false);
       } catch (err) {
+        setSphereMode('error');
         addLog({
           level: 'error',
-          source: 'PROVISIONER',
-          action: `Failed Provisioning ${slug}`,
+          source: 'PROVISION',
+          action: 'Full-Stack Provisioning Failed',
           details: err.message
         });
-        setSphereMode('error');
-        showToast(`שגיאה ביצירת האפליקציה: ${err.message}`, 'error');
+        showToast(`שגיאה בהקמת הפרויקט: ${err.message}`, 'error');
       }
+    }
+
+    function resetProvisionState() {
+      setSphereMode('ready');
+      setTimeout(() => document.getElementById('app-password-input')?.focus(), 100);
     }
 
     async function createRepoIfNotExists(repoName, isPrivate, description) {
+      const owner = state.user.login;
       try {
-        await ghFetch('/user/repos', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: repoName,
-            private: isPrivate,
-            auto_init: false,
-            description
-          })
-        });
+        await ghFetch(`/repos/${owner}/${repoName}`);
       } catch (err) {
-        if (err.status !== 422) throw err;
+        if (err.status === 404) {
+          await ghFetch('/user/repos', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: repoName,
+              private: isPrivate,
+              auto_init: false,
+              description
+            })
+          });
+          await new Promise(r => setTimeout(r, 900));
+        } else {
+          throw err;
+        }
       }
     }
 
-    async function cloneTemplateRepository(owner, sourceRepo, targetRepo, defaultBranch = 'main') {
-      // 1. Try Cloudflare Worker atomic tree endpoints (/gh-provision-template then /gh-clone-tree)
-      const workerPayload = JSON.stringify({
-        owner,
-        sourceRepo,
-        targetRepo,
-        templateRepo: sourceRepo,
-        repo: targetRepo,
-        branch: defaultBranch
-      });
-
-      for (const endpoint of ['/gh-provision-template', '/gh-clone-tree']) {
+    async function cloneTemplateRepository(owner, sourceRepo, targetRepo, sourceBranch = 'main') {
+      // 1. Try Cloudflare Worker Atomic Tree Endpoints first
+      try {
+        await workerFetch('/gh-provision-template', {
+          method: 'POST',
+          body: JSON.stringify({
+            owner,
+            templateRepo: sourceRepo,
+            targetRepo,
+            sourceBranch
+          })
+        });
+        return;
+      } catch (_) {
         try {
-          await workerFetch(endpoint, { method: 'POST', body: workerPayload });
-          addLog({
-            level: 'success',
-            source: 'TEMPLATE_CLONE',
-            action: `Cloned ${sourceRepo} -> ${targetRepo} via Worker (${endpoint})`,
-            status: 200
+          await workerFetch('/gh-clone-tree', {
+            method: 'POST',
+            body: JSON.stringify({
+              owner,
+              sourceRepo,
+              targetRepo,
+              branch: sourceBranch
+            })
           });
           return;
-        } catch (err) {
+        } catch (workerErr) {
           addLog({
             level: 'info',
-            source: 'TEMPLATE_CLONE',
-            action: `Worker ${endpoint} fallback for ${sourceRepo}`,
-            details: err.message
+            source: 'TREE_CLONE',
+            action: `Worker clone fallback -> Direct GitHub Tree API (${sourceRepo} -> ${targetRepo})`,
+            details: workerErr.message
           });
         }
       }
 
-      // 2. Direct GitHub REST Tree Cloning using user PAT (clones every real file from the template repo)
-      const refData = await ghFetch(`/repos/${owner}/${sourceRepo}/git/ref/heads/${defaultBranch}`);
-      const commitSha = refData.object.sha;
-      const commitData = await ghFetch(`/repos/${owner}/${sourceRepo}/git/commits/${commitSha}`);
+      // 2. Direct GitHub Git Data API Recursive Tree Clone (Clones exact files from your template repo)
+      const refData = await ghFetch(`/repos/${owner}/${sourceRepo}/git/ref/heads/${encodeURIComponent(sourceBranch)}`);
+      const baseCommitSha = refData.object.sha;
+      const commitData = await ghFetch(`/repos/${owner}/${sourceRepo}/git/commits/${baseCommitSha}`);
       const treeData = await ghFetch(`/repos/${owner}/${sourceRepo}/git/trees/${commitData.tree.sha}?recursive=1`);
 
       const blobs = (treeData.tree || []).filter(item => item.type === 'blob');
       if (!blobs.length) {
-        throw new Error(`מאגר התבנית ${sourceRepo} ריק ואין בו קבצים לשכפול`);
+        throw new Error(`מאגר התבנית ${sourceRepo} ריק מקבצים`);
       }
 
-      for (const blobItem of blobs) {
-        const blobData = await ghFetch(`/repos/${owner}/${sourceRepo}/git/blobs/${blobItem.sha}`);
-        await ghFetch(`/repos/${owner}/${targetRepo}/contents/${blobItem.path}`, {
-          method: 'PUT',
+      // Ensure target repo has an initialized main branch
+      let targetInitialized = true;
+      try {
+        await ghFetch(`/repos/${owner}/${targetRepo}/git/ref/heads/main`);
+      } catch (e) {
+        if (e.status === 404 || e.status === 409) targetInitialized = false;
+      }
+
+      if (!targetInitialized) {
+        await pushFileToRepo(owner, targetRepo, 'README.md', `# ${targetRepo}\nProvisioned by AutoGit`, 'Initialize target repository');
+        await new Promise(r => setTimeout(r, 700));
+      }
+
+      const targetRef = await ghFetch(`/repos/${owner}/${targetRepo}/git/ref/heads/main`);
+      const parentCommitSha = targetRef.object.sha;
+
+      const newTreeEntries = [];
+      for (const item of blobs) {
+        const srcBlob = await ghFetch(`/repos/${owner}/${sourceRepo}/git/blobs/${item.sha}`);
+        const createdBlob = await ghFetch(`/repos/${owner}/${targetRepo}/git/blobs`, {
+          method: 'POST',
           body: JSON.stringify({
-            message: `Clone ${blobItem.path} from ${sourceRepo}`,
-            content: blobData.content.replace(/\s/g, ''),
-            branch: defaultBranch
+            content: srcBlob.content.replace(/\s/g, ''),
+            encoding: 'base64'
           })
+        });
+        newTreeEntries.push({
+          path: item.path,
+          mode: item.mode || '100644',
+          type: 'blob',
+          sha: createdBlob.sha
         });
       }
 
-      addLog({
-        level: 'success',
-        source: 'TEMPLATE_CLONE',
-        action: `Direct GitHub Clone ${sourceRepo} -> ${targetRepo}`,
-        status: 201,
-        details: `Cloned ${blobs.length} files from template repository`
+      const createdTree = await ghFetch(`/repos/${owner}/${targetRepo}/git/trees`, {
+        method: 'POST',
+        body: JSON.stringify({ tree: newTreeEntries })
+      });
+
+      const createdCommit = await ghFetch(`/repos/${owner}/${targetRepo}/git/commits`, {
+        method: 'POST',
+        body: JSON.stringify({
+          message: `Clone template tree from ${sourceRepo}`,
+          tree: createdTree.sha,
+          parents: [parentCommitSha]
+        })
+      });
+
+      await ghFetch(`/repos/${owner}/${targetRepo}/git/refs/heads/main`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          sha: createdCommit.sha,
+          force: true
+        })
       });
     }
 
     async function injectVaultIntoFrontend(owner, frontendRepo, vaultSnippet, saltedHash) {
-      const fileData = await ghFetch(`/repos/${owner}/${frontendRepo}/contents/index.html`);
-      const sha = fileData.sha;
-      let htmlContent = base64ToUtf8(fileData.content);
+      let htmlContent = '';
+      let sha = null;
 
-      const placeholderRegex = /const\s+SALTED_VAULT\s*=\s*\{[\s\S]*?\};/;
-      if (placeholderRegex.test(htmlContent)) {
-        htmlContent = htmlContent.replace(placeholderRegex, vaultSnippet);
+      try {
+        const fileData = await ghFetch(`/repos/${owner}/${frontendRepo}/contents/index.html`);
+        sha = fileData.sha;
+        htmlContent = base64ToUtf8(fileData.content);
+      } catch (err) {
+        throw new Error(`לא נמצא קובץ index.html בתוך ${frontendRepo}: ${err.message}`);
+      }
+
+      const vaultRegex = /const\s+SALTED_VAULT\s*=\s*\{[\s\S]*?\};/;
+      if (vaultRegex.test(htmlContent)) {
+        htmlContent = htmlContent.replace(vaultRegex, vaultSnippet);
       } else if (htmlContent.includes('</head>')) {
-        htmlContent = htmlContent.replace('</head>', `<script>${vaultSnippet}<\/script>\n</head>`);
+        htmlContent = htmlContent.replace('</head>', `  <script>${vaultSnippet}<\/script>\n</head>`);
       } else {
         htmlContent = `<script>${vaultSnippet}<\/script>\n` + htmlContent;
       }
@@ -2048,722 +2533,952 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       );
     }
 
-    async function enableGitHubPages(owner, repo) {
+    function applyTemplatePlaceholders(content, vars) {
+      let updated = content;
+      for (const [key, val] of Object.entries(vars)) {
+        const regex = new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'g');
+        updated = updated.replace(regex, val);
+      }
+      return updated;
+    }
+
+    async function hydrateProvisionedReadmes(owner, slug, backendRepo, frontendRepo, workerBase) {
+      const displayName = state.config.repoAliases?.[slug] || slug;
+      const liveUrl = `https://${owner.toLowerCase()}.github.io/${frontendRepo}/`;
+      const vars = {
+        APP_NAME: displayName,
+        SLUG: slug,
+        OWNER: owner,
+        FRONTEND_REPO: frontendRepo,
+        BACKEND_REPO: backendRepo,
+        LIVE_URL: liveUrl,
+        WORKER_URL: workerBase
+      };
+
+      for (const repoName of [frontendRepo, backendRepo]) {
+        try {
+          const readmeData = await ghFetch(`/repos/${owner}/${repoName}/contents/README.md`);
+          const original = base64ToUtf8(readmeData.content);
+          const replaced = applyTemplatePlaceholders(original, vars);
+          if (replaced !== original) {
+            await pushFileToRepo(
+              owner,
+              repoName,
+              'README.md',
+              replaced,
+              `Hydrate README.md metadata for ${slug}`,
+              readmeData.sha
+            );
+          }
+        } catch (_) {}
+      }
+    }
+
+    async function enableGitHubPages(owner, repo, branch = 'main') {
+      const jitter = 600 + Math.floor(Math.random() * 600);
+      await new Promise(r => setTimeout(r, jitter));
       try {
         await ghFetch(`/repos/${owner}/${repo}/pages`, {
           method: 'POST',
           body: JSON.stringify({
-            source: { branch: 'main', path: '/' }
+            source: { branch, path: '/' }
           })
         });
       } catch (err) {
-        // 409 means GitHub Pages is already enabled
         if (err.status !== 409) {
           addLog({
-            level: 'info',
+            level: 'error',
             source: 'PAGES',
-            action: `Pages Enable Notice (${repo})`,
+            action: `Enable Pages ${repo}`,
+            status: err.status || null,
             details: err.message
           });
         }
       }
     }
 
-    function resetProvisionState() {
-      setSphereMode('ready');
-    }
-
-    function generateDefaultFrontendTemplateHtml(title) {
-      return `<!DOCTYPE html>
-<html lang="he" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${title}</title>
-  <script src="https://cdn.tailwindcss.com"><\/script>
-  <script>
-    const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOLDER"};
-  <\/script>
-</head>
-<body class="bg-zinc-950 text-zinc-100 min-h-screen flex items-center justify-center p-6">
-  <div class="max-w-md w-full bg-zinc-900/80 border border-white/10 rounded-3xl p-6 space-y-4">
-    <h1 class="text-xl font-bold">${title}</h1>
-    <p class="text-xs text-zinc-400">אפליקציית Zero-Knowledge מחוברת ל-AutoGit Backend</p>
-    <input id="pwd" type="password" placeholder="סיסמת פתיחה..." class="w-full bg-black/50 border border-white/10 rounded-xl px-3.5 py-2 text-sm" />
-    <button onclick="unlockApp()" class="w-full py-2.5 rounded-xl bg-sky-500 text-black font-semibold text-sm">פתח וטען נתונים</button>
-    <pre id="out" dir="ltr" class="text-xs bg-black/60 p-3 rounded-xl overflow-x-auto text-emerald-300"></pre>
-  </div>
-  <script>
-    function b64ToBytes(b64) {
-      const bin = atob(b64);
-      const arr = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      return arr;
-    }
-    async function unlockApp() {
-      const pwd = document.getElementById('pwd').value;
-      const keyMat = await crypto.subtle.importKey('raw', new TextEncoder().encode(pwd), 'PBKDF2', false, ['deriveKey']);
-      const key = await crypto.subtle.deriveKey(
-        { name: 'PBKDF2', salt: b64ToBytes(SALTED_VAULT.salt), iterations: 100000, hash: 'SHA-256' },
-        keyMat,
-        { name: 'AES-GCM', length: 256 },
-        false,
-        ['decrypt']
-      );
-      const dec = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(SALTED_VAULT.iv) }, key, b64ToBytes(SALTED_VAULT.cipher));
-      const endpoint = new TextDecoder().decode(dec);
-      const res = await fetch(endpoint);
-      document.getElementById('out').textContent = JSON.stringify(await res.json(), null, 2);
-    }
-  <\/script>
-</body>
-</html>`;
-    }
-
     /**
      * ============================================================================
-     * 8. REPOSITORIES MANAGER (LIVE PAGES POLLING, DATA.JSON EDITOR, ALIASES, DELETE)
+     * 8. REPOSITORIES MANAGER, INLINE INDEX.HTML EDITOR & AI SNIPPET
      * ============================================================================
      */
-    async function loadRepositories(notify = false) {
-      if (!state.user) return;
+    let isLoadingRepos = false;
+
+    async function loadRepositories(showNotify = false) {
+      if (!state.user || isLoadingRepos) return;
+      isLoadingRepos = true;
+      const owner = state.user.login;
+
       try {
         const repos = await ghFetch('/user/repos?per_page=100&sort=updated&affiliation=owner');
-        state.repos = repos;
+        state.repos = Array.isArray(repos) ? repos : [];
         renderRepositoriesList();
-        pollPagesStatuses(repos);
-        if (notify) showToast(`נטענו ${repos.length} מאגרים`, 'success');
+        await pollLivePagesStatuses();
+        if (showNotify) showToast('רשימת המאגרים עודכנה', 'success');
       } catch (err) {
         showToast(`שגיאה בטעינת מאגרים: ${err.message}`, 'error');
+      } finally {
+        isLoadingRepos = false;
       }
     }
 
-    async function pollPagesStatuses(repos) {
-      const owner = state.user.login;
-      const pageCandidates = repos.filter(r => !r.private && r.has_pages);
-      for (const repo of pageCandidates) {
-        const liveUrl = `https://${owner.toLowerCase()}.github.io/${repo.name}/`;
+    async function pollLivePagesStatuses() {
+      const owner = state.user?.login;
+      if (!owner) return;
+      const publicRepos = state.repos.filter(r => !r.private);
+
+      await Promise.all(publicRepos.map(async (repo) => {
         try {
-          const res = await fetch(liveUrl, { method: 'HEAD', cache: 'no-store' });
-          state.pagesStatuses[repo.name] = res.ok ? 'LIVE' : 'DEPLOYING';
-        } catch (_) {
-          state.pagesStatuses[repo.name] = 'DEPLOYING';
+          const pagesInfo = await ghFetch(`/repos/${owner}/${repo.name}/pages`);
+          const liveUrl = pagesInfo.html_url || `https://${owner.toLowerCase()}.github.io/${repo.name}/`;
+          if (pagesInfo.status === 'built') {
+            state.pagesStatuses[repo.name] = { state: 'LIVE', url: liveUrl };
+          } else {
+            state.pagesStatuses[repo.name] = { state: 'DEPLOYING', url: liveUrl };
+          }
+        } catch (err) {
+          if (err.status === 404) {
+            state.pagesStatuses[repo.name] = { state: 'OFFLINE', url: null };
+          }
         }
-      }
+      }));
+
       renderRepositoriesList();
     }
 
     function setRepoFilter(filter) {
       state.repoFilter = filter;
       document.querySelectorAll('.repo-filter-btn').forEach(btn => {
-        const active = btn.dataset.filter === filter;
-        btn.className = active
-          ? 'repo-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-white/15 text-white cursor-pointer'
-          : 'repo-filter-btn px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white cursor-pointer';
+        const isActive = btn.dataset.filter === filter;
+        btn.classList.toggle('text-white', isActive);
+        btn.classList.toggle('font-semibold', isActive);
+        btn.classList.toggle('text-zinc-400', !isActive);
+        btn.classList.toggle('font-medium', !isActive);
       });
+      if ((filter === 'paired' || filter === 'all') && Number(state.config.repoGridCols) === 3) {
+        applyRepoGridCols(4, true);
+      }
+      updateRepoFilterIndicator(false);
       renderRepositoriesList();
+    }
+
+    function getBaseSlug(repoName) {
+      if (repoName.endsWith('_Frontend')) return repoName.slice(0, -9);
+      if (repoName.endsWith('_Backend')) return repoName.slice(0, -8);
+      return null;
     }
 
     function renderRepositoriesList() {
       const container = document.getElementById('repos-container');
+      if (!container) return;
+
       const query = (document.getElementById('repo-search-input')?.value || '').trim().toLowerCase();
+      const repoNamesSet = new Set(state.repos.map(r => r.name));
+      const repoByName = new Map(state.repos.map(r => [r.name, r]));
 
       const filtered = state.repos.filter(repo => {
-        const alias = (state.config.repoAliases[repo.name] || '').toLowerCase();
-        const matchesQuery = !query || repo.name.toLowerCase().includes(query) || alias.includes(query);
-        if (!matchesQuery) return false;
+        const baseSlug = getBaseSlug(repo.name);
+        const isPaired = Boolean(
+          baseSlug &&
+          repoNamesSet.has(`${baseSlug}_Frontend`) &&
+          repoNamesSet.has(`${baseSlug}_Backend`)
+        );
 
-        if (state.repoFilter === 'private') return repo.private;
-        if (state.repoFilter === 'public') return !repo.private;
-        if (state.repoFilter === 'paired') return repo.name.endsWith('_Backend') || repo.name.endsWith('_Frontend');
-        return true;
+        if (state.repoFilter === 'paired' && !isPaired) return false;
+        if (state.repoFilter === 'public' && repo.private) return false;
+        if (state.repoFilter === 'private' && !repo.private) return false;
+
+        const directAlias = (state.config.repoAliases?.[repo.name] || '').toLowerCase();
+        const pairAlias = baseSlug ? (state.config.repoAliases?.[baseSlug] || '').toLowerCase() : '';
+
+        return !query ||
+          repo.name.toLowerCase().includes(query) ||
+          (baseSlug && baseSlug.toLowerCase().includes(query)) ||
+          directAlias.includes(query) ||
+          pairAlias.includes(query);
       });
 
+      const cols = Math.max(1, Math.min(6, Number(state.config.repoGridCols) || 2));
+      const isCompactGrid = cols >= 3;
+
       if (!filtered.length) {
-        container.innerHTML = `<div class="col-span-full liquid-glass rounded-3xl p-10 text-center text-zinc-400 text-sm">לא נמצאו מאגרים התואמים לחיפוש.</div>`;
+        container.innerHTML = `
+          <div class="col-span-full content-surface rounded-3xl p-10 text-center text-zinc-400 text-sm">
+            לא נמצאו מאגרים התואמים לחיפוש הנוכחי.
+          </div>
+        `;
         return;
       }
 
       const owner = state.user.login;
+      const filteredSet = new Set(filtered.map(r => r.name));
+      const renderedNames = new Set();
 
-      container.innerHTML = filtered.map(repo => {
+      const renderSingleRepoCard = (repo, insidePair = false) => {
+        const baseSlug = getBaseSlug(repo.name);
         const isBackend = repo.name.endsWith('_Backend');
         const isFrontend = repo.name.endsWith('_Frontend');
-        const baseSlug = isBackend ? repo.name.slice(0, -8) : isFrontend ? repo.name.slice(0, -9) : null;
-        const alias = state.config.repoAliases[repo.name] || (baseSlug && state.config.repoAliases[baseSlug]) || '';
-        const pagesStatus = repo.has_pages ? (state.pagesStatuses[repo.name] || 'DEPLOYING') : 'OFFLINE';
-        const liveUrl = `https://${owner.toLowerCase()}.github.io/${repo.name}/`;
+        const alias = state.config.repoAliases?.[repo.name] || (baseSlug ? state.config.repoAliases?.[baseSlug] : '') || '';
+        const pagesInfo = state.pagesStatuses[repo.name] || (repo.has_pages ? { state: 'LIVE', url: `https://${owner.toLowerCase()}.github.io/${repo.name}/` } : { state: 'OFFLINE', url: null });
 
-        const statusBadge =
-          pagesStatus === 'LIVE'
-            ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>LIVE</span>`
-            : pagesStatus === 'DEPLOYING'
-            ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>DEPLOYING</span>`
-            : `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-white/8 text-zinc-400 border border-white/10">OFFLINE</span>`;
+        let pagesBadge = '';
+        if (!repo.private) {
+          if (pagesInfo.state === 'LIVE') {
+            pagesBadge = `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                <span class="w-2 h-2 rounded-full bg-gradient-to-br from-emerald-200 via-emerald-400 to-emerald-700 shadow-[0_0_8px_rgba(52,211,153,0.85)]"></span>
+                LIVE
+              </span>`;
+          } else if (pagesInfo.state === 'DEPLOYING') {
+            pagesBadge = `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                DEPLOYING
+              </span>`;
+          } else {
+            pagesBadge = `
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                <span class="w-2 h-2 rounded-full bg-gradient-to-br from-rose-200 via-rose-500 to-rose-800 shadow-[0_0_8px_rgba(244,63,94,0.85)]"></span>
+                OFFLINE
+              </span>`;
+          }
+        }
+
+        const visibilityBadge = repo.private
+          ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-zinc-800 text-zinc-300 border border-white/10">PRIVATE</span>`
+          : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-sky-500/15 text-sky-300 border border-sky-500/25">PUBLIC</span>`;
+
+        const roleBadge = isBackend
+          ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono tracking-wide bg-zinc-900/90 text-zinc-200 border border-zinc-500/40">${isCompactGrid ? 'UX • BE' : 'UX • BACKEND DB'}</span>`
+          : isFrontend
+          ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono tracking-wide bg-gradient-to-r from-sky-500/20 via-purple-500/20 to-pink-500/20 text-sky-200 border border-sky-400/35">${isCompactGrid ? 'UI • FE' : 'UI • FRONTEND APP'}</span>`
+          : '';
+
+        const cardSurfaceClass = isFrontend
+          ? 'repo-card-frontend'
+          : isBackend
+          ? 'repo-card-backend'
+          : 'content-surface';
+
+        const isPagesOn = pagesInfo.state === 'LIVE' || pagesInfo.state === 'DEPLOYING';
+        const cardRadius = insidePair ? 'rounded-[20px]' : 'rounded-3xl';
 
         return `
-          <div class="liquid-glass rounded-3xl p-5 flex flex-col justify-between gap-4 hover:border-white/25 transition-all">
-            <div>
-              <div class="flex items-start justify-between gap-2 mb-2">
-                <div class="min-w-0">
-                  ${alias ? `<div class="text-sm font-bold text-sky-300 truncate mb-0.5">${escapeHtml(alias)}</div>` : ''}
-                  <a href="${repo.html_url}" target="_blank" rel="noopener" dir="ltr" class="font-mono text-sm font-semibold text-white hover:text-sky-300 truncate block">
-                    ${escapeHtml(repo.name)}
-                  </a>
+          <article class="${cardSurfaceClass} ${cardRadius} ${isCompactGrid ? 'p-4' : 'p-5'} flex flex-col justify-between gap-3.5 min-w-0">
+            <div class="flex items-start justify-between gap-2.5">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                  ${visibilityBadge}
+                  ${roleBadge}
+                  ${pagesBadge}
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono ${repo.private ? 'bg-purple-500/20 text-purple-300 border border-purple-500/30' : 'bg-sky-500/15 text-sky-300 border border-sky-500/25'}">
-                    ${repo.private ? 'PRIVATE' : 'PUBLIC'}
-                  </span>
-                  ${statusBadge}
-                </div>
+                ${alias ? `
+                  <h3 class="font-bold text-white ${isCompactGrid ? 'text-sm' : 'text-base'} truncate">
+                    <a href="${repo.html_url}" target="_blank" rel="noopener" class="hover:text-sky-300 transition-colors">${escapeHtml(alias)}</a>
+                  </h3>
+                  <p class="text-xs font-mono text-zinc-400 truncate mt-0.5" dir="ltr">
+                    <a href="${repo.html_url}" target="_blank" rel="noopener" class="hover:text-zinc-200 transition-colors">${escapeHtml(repo.name)}</a>
+                  </p>
+                ` : `
+                  <h3 class="font-bold text-white ${isCompactGrid ? 'text-sm' : 'text-base'} truncate" dir="ltr">
+                    <a href="${repo.html_url}" target="_blank" rel="noopener" class="hover:text-sky-300 transition-colors">${escapeHtml(repo.name)}</a>
+                  </h3>
+                `}
               </div>
-              <p class="text-xs text-zinc-400 line-clamp-1">${escapeHtml(repo.description || 'ללא תיאור')}</p>
+              ${isCompactGrid ? '' : `<span class="text-[11px] font-mono text-zinc-500 shrink-0" dir="ltr">${new Date(repo.updated_at).toLocaleDateString('he-IL')}</span>`}
             </div>
 
-            <!-- Action Buttons Row -->
-            <div class="flex flex-wrap items-center gap-1.5 pt-3 border-t border-white/10 text-[11px]">
-              ${!repo.private ? `
-                <button type="button" onclick="openIndexHtmlEditorModal('${escapeAttr(repo.name)}')" class="glass-btn px-2.5 py-1.5 rounded-xl text-cyan-300 cursor-pointer">
-                  ערוך index.html
+            <!-- Icon-Only Action Toolbar -->
+            <div class="flex items-center justify-between pt-2 border-t border-white/10">
+              <div class="glass-toolbar-group">
+                ${!repo.private ? `
+                  <button
+                    type="button"
+                    onclick="openIndexHtmlEditor('${escapeAttr(repo.name)}')"
+                    title="ערוך index.html ישירות"
+                    aria-label="ערוך index.html"
+                    class="w-9 h-9 rounded-full flex items-center justify-center text-zinc-200 hover:bg-white/12 hover:text-white transition-all cursor-pointer"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="openPagesToggleModal('${escapeAttr(repo.name)}')"
+                    title="${isPagesOn ? 'כבה GitHub Pages' : 'הפעל GitHub Pages'}"
+                    aria-label="כיבוי והדלקת GitHub Pages"
+                    class="w-9 h-9 rounded-full flex items-center justify-center ${isPagesOn ? 'text-emerald-300 hover:bg-emerald-500/15' : 'text-zinc-400 hover:bg-white/12 hover:text-white'} transition-all cursor-pointer"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v9m6.364-6.364a9 9 0 11-12.728 0" />
+                    </svg>
+                  </button>
+                  ${pagesInfo.url ? `
+                    <a
+                      href="${escapeAttr(pagesInfo.url)}"
+                      target="_blank"
+                      rel="noopener"
+                      title="פתח אתר חי"
+                      aria-label="פתח אתר חי"
+                      class="w-9 h-9 rounded-full flex items-center justify-center text-sky-300 hover:bg-white/12 transition-all"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                      </svg>
+                    </a>
+                  ` : ''}
+                ` : ''}
+
+                ${repo.private && isBackend ? `
+                  <button
+                    type="button"
+                    onclick="copyBackendAiSnippet('${escapeAttr(repo.name)}')"
+                    title="העתק סניפט אינטגרציית AI לבקאנד"
+                    aria-label="סניפט AI"
+                    class="w-9 h-9 rounded-full flex items-center justify-center text-sky-300 hover:bg-white/12 transition-all cursor-pointer"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                    </svg>
+                  </button>
+                ` : ''}
+
+                <button
+                  type="button"
+                  onclick="openAliasModal('${escapeAttr(repo.name)}')"
+                  title="הגדר כינוי ידידותי"
+                  aria-label="הגדר כינוי"
+                  class="w-9 h-9 rounded-full flex items-center justify-center text-zinc-300 hover:bg-white/12 hover:text-white transition-all cursor-pointer"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                  </svg>
                 </button>
-                <button type="button" onclick="openPagesToggleModal('${escapeAttr(repo.name)}', ${repo.has_pages})" class="glass-btn px-2.5 py-1.5 rounded-xl text-zinc-200 cursor-pointer">
-                  Pages: ${repo.has_pages ? 'פעיל' : 'כבוי'}
-                </button>
-              ` : ''}
+              </div>
 
-              ${repo.has_pages && !repo.private ? `
-                <a href="${liveUrl}" target="_blank" rel="noopener" class="glass-btn px-2.5 py-1.5 rounded-xl text-emerald-300">
-                  פתח אתר ↗
-                </a>
-              ` : ''}
-
-              ${isBackend ? `
-                <button type="button" onclick="openDataJsonEditorModal('${escapeAttr(repo.name)}')" class="glass-btn px-2.5 py-1.5 rounded-xl text-amber-300 cursor-pointer">
-                  ערוך data.json
-                </button>
-              ` : ''}
-
-              ${baseSlug ? `
-                <button type="button" onclick="openSaltedPromptModal('${escapeAttr(baseSlug)}')" class="glass-btn px-2.5 py-1.5 rounded-xl text-sky-300 cursor-pointer">
-                  SHA-256 AI
-                </button>
-              ` : ''}
-
-              <button type="button" onclick="openAliasModal('${escapeAttr(repo.name)}', '${escapeAttr(baseSlug || '')}')" class="glass-btn px-2.5 py-1.5 rounded-xl text-zinc-300 cursor-pointer">
-                כינוי
-              </button>
-
-              <button type="button" onclick="openDeleteRepoModal('${escapeAttr(repo.name)}', '${escapeAttr(baseSlug || '')}')" class="glass-btn px-2.5 py-1.5 rounded-xl text-rose-400 hover:bg-rose-500/20 mr-auto cursor-pointer">
-                מחק
+              <button
+                type="button"
+                onclick="openDeleteRepoModal('${escapeAttr(repo.name)}')"
+                title="מחק מאגר"
+                aria-label="מחק מאגר"
+                class="glass-btn w-9 h-9 rounded-full flex items-center justify-center text-rose-400 hover:bg-rose-500/15 hover:border-rose-500/35 transition-all cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
               </button>
             </div>
-          </div>
+          </article>
         `;
-      }).join('');
-    }
-
-    // Modal: Toggle GitHub Pages On/Off
-    function openPagesToggleModal(repoName, currentlyEnabled) {
-      const owner = state.user.login;
-      openModal(
-        currentlyEnabled ? 'כיבוי GitHub Pages' : 'הפעלת GitHub Pages',
-        `<p>האם ברצונך ${currentlyEnabled ? 'לכבות' : 'להפעיל'} את הפרסום החי עבור <code dir="ltr">${escapeHtml(repoName)}</code>?</p>`,
-        `
-          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
-          <button type="button" id="confirm-pages-btn" class="px-5 py-2 rounded-full bg-white text-black font-semibold text-xs cursor-pointer">
-            ${currentlyEnabled ? 'כבה Pages' : 'הפעל Pages'}
-          </button>
-        `
-      );
-      document.getElementById('confirm-pages-btn').onclick = async () => {
-        closeModal();
-        try {
-          if (currentlyEnabled) {
-            await ghFetch(`/repos/${owner}/${repoName}/pages`, { method: 'DELETE' });
-            showToast('GitHub Pages כובה', 'info');
-          } else {
-            await enableGitHubPages(owner, repoName);
-            showToast('GitHub Pages הופעל על ענף main', 'success');
-          }
-          await loadRepositories(false);
-        } catch (err) {
-          showToast(`שגיאה בעדכון Pages: ${err.message}`, 'error');
-        }
       };
-    }
 
-    // Modal: Inline data.json Editor
-    async function openDataJsonEditorModal(repoName) {
-      const owner = state.user.login;
-      openModal(
-        `עריכת data.json — ${repoName}`,
-        `<div class="text-xs text-zinc-400 py-6 text-center">טוען תוכן נוכחי מ-GitHub...</div>`,
-        `<button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">סגור</button>`
-      );
+      const blocks = [];
 
-      let currentJson = '[]';
-      let currentSha = null;
-      try {
-        const file = await ghFetch(`/repos/${owner}/${repoName}/contents/data.json`);
-        currentSha = file.sha;
-        currentJson = base64ToUtf8(file.content);
-      } catch (e) {
-        if (e.status !== 404) {
-          document.getElementById('modal-body').innerHTML = `<p class="text-rose-400 text-xs">שגיאה: ${escapeHtml(e.message)}</p>`;
-          return;
+      for (const repo of filtered) {
+        if (renderedNames.has(repo.name)) continue;
+
+        const baseSlug = getBaseSlug(repo.name);
+        const feName = baseSlug ? `${baseSlug}_Frontend` : null;
+        const beName = baseSlug ? `${baseSlug}_Backend` : null;
+        const hasFullPairInView = Boolean(
+          baseSlug &&
+          filteredSet.has(feName) &&
+          filteredSet.has(beName)
+        );
+
+        if (hasFullPairInView) {
+          renderedNames.add(feName);
+          renderedNames.add(beName);
+          const feRepo = repoByName.get(feName);
+          const beRepo = repoByName.get(beName);
+          const pairAlias = state.config.repoAliases?.[baseSlug] || '';
+
+          const spanClass =
+            cols === 1 ? 'col-span-1' :
+            cols === 2 ? 'col-span-1 md:col-span-2' :
+            cols === 3 ? 'col-span-1 md:col-span-2 lg:col-span-2' :
+            'col-span-1 md:col-span-2';
+
+          const innerGridClass = cols === 1
+            ? 'grid grid-cols-1 gap-3'
+            : 'grid grid-cols-1 md:grid-cols-2 gap-3';
+
+          blocks.push(`
+            <div class="repo-pair-shell ${spanClass}">
+              <div class="flex items-center gap-2 px-3 pb-2.5 min-w-0">
+                <canvas width="36" height="36" class="pair-mini-sphere w-4 h-4 rounded-full shrink-0"></canvas>
+                ${pairAlias
+                  ? `<span class="text-sm font-bold text-white truncate">${escapeHtml(pairAlias)}</span><span class="text-xs font-mono text-zinc-400 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`
+                  : `<span class="text-sm font-mono font-semibold text-zinc-200 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`}
+              </div>
+              <div class="${innerGridClass}">
+                ${renderSingleRepoCard(feRepo, true)}
+                ${renderSingleRepoCard(beRepo, true)}
+              </div>
+            </div>
+          `);
+        } else {
+          renderedNames.add(repo.name);
+          blocks.push(renderSingleRepoCard(repo, false));
         }
       }
 
-      document.getElementById('modal-body').innerHTML = `
-        <p class="text-xs text-zinc-400">ערוך את מבנה ה-JSON ושמור ישירות למאגר הפרטי:</p>
-        <textarea id="inline-data-json-editor" rows="12" dir="ltr" class="glass-input w-full rounded-2xl p-3.5 font-mono text-xs">${escapeHtml(currentJson)}</textarea>
-      `;
-      document.getElementById('modal-footer').innerHTML = `
-        <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
-        <button type="button" id="save-data-json-btn" class="px-5 py-2 rounded-full bg-emerald-400 text-black font-bold text-xs cursor-pointer">שמור data.json</button>
-      `;
-
-      document.getElementById('save-data-json-btn').onclick = async () => {
-        const raw = document.getElementById('inline-data-json-editor').value;
-        try {
-          const formatted = JSON.stringify(JSON.parse(raw), null, 2);
-          await pushFileToRepo(owner, repoName, 'data.json', formatted, 'Update data.json via AutoGit Studio', currentSha);
-          closeModal();
-          showToast('קובץ data.json נשמר בהצלחה', 'success');
-        } catch (err) {
-          showToast(`JSON לא תקין או שגיאת שמירה: ${err.message}`, 'error');
-        }
-      };
+      container.innerHTML = blocks.join('');
     }
 
-    // Modal: Inline index.html Editor for Public Repositories
-    async function openIndexHtmlEditorModal(repoName) {
+    async function openIndexHtmlEditor(repoName) {
       const owner = state.user.login;
+      openModal({
+        title: `עריכת index.html — ${repoName}`,
+        bodyHtml: `<div class="py-8 text-center text-zinc-400 text-xs">טוען את קובץ index.html מ-GitHub...</div>`,
+        footerHtml: `<button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">סגור</button>`
+      });
+
       const modalBox = document.getElementById('glass-modal-box');
       modalBox.classList.remove('max-w-lg');
       modalBox.classList.add('max-w-4xl');
 
-      openModal(
-        `עריכת index.html — ${repoName}`,
-        `<div class="text-xs text-zinc-400 py-8 text-center">טוען את קובץ ה-index.html ישירות מ-GitHub...</div>`,
-        `<button type="button" onclick="closeIndexHtmlModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">סגור</button>`
-      );
-
-      let currentHtml = '';
-      let currentSha = null;
       try {
-        const file = await ghFetch(`/repos/${owner}/${repoName}/contents/index.html`);
-        currentSha = file.sha;
-        currentHtml = base64ToUtf8(file.content);
-      } catch (e) {
-        if (e.status === 404) {
-          currentHtml = generateDefaultFrontendTemplateHtml(repoName);
-        } else {
-          document.getElementById('modal-body').innerHTML = `<p class="text-rose-400 text-xs">שגיאה בטעינה: ${escapeHtml(e.message)}</p>`;
-          return;
+        const fileData = await ghFetch(`/repos/${owner}/${repoName}/contents/index.html`);
+        const content = base64ToUtf8(fileData.content);
+        const hasVault = /const\s+SALTED_VAULT\s*=/.test(content);
+
+        document.getElementById('modal-body').innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 text-xs">
+              ${hasVault
+                ? `<span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">SALTED_VAULT מזוהה</span>`
+                : `<span class="px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 font-mono">ללא SALTED_VAULT</span>`}
+            </div>
+            <div class="glass-toolbar-group">
+              <button type="button" id="btn-mode-code" onclick="toggleHtmlEditorPreview('code')" class="px-3 py-1 rounded-full text-xs font-semibold bg-white/15 text-white cursor-pointer">קוד HTML</button>
+              <button type="button" id="btn-mode-preview" onclick="toggleHtmlEditorPreview('preview')" class="px-3 py-1 rounded-full text-xs font-medium text-zinc-300 cursor-pointer">תצוגה מקדימה</button>
+            </div>
+          </div>
+          <textarea id="inline-html-editor" rows="16" dir="ltr" class="glass-input w-full rounded-2xl p-4 font-mono text-xs leading-relaxed"></textarea>
+          <iframe id="inline-html-preview" class="hidden w-full h-96 rounded-2xl bg-white border border-white/15"></iframe>
+        `;
+
+        document.getElementById('inline-html-editor').value = content;
+
+        document.getElementById('modal-footer').innerHTML = `
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+          <button type="button" id="save-inline-html-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור ופרסם Commit</button>
+        `;
+
+        document.getElementById('save-inline-html-btn').onclick = async () => {
+          const btn = document.getElementById('save-inline-html-btn');
+          const updatedHtml = document.getElementById('inline-html-editor').value;
+          btn.disabled = true;
+          btn.textContent = 'שומר...';
+          try {
+            await pushFileToRepo(owner, repoName, 'index.html', updatedHtml, 'Update index.html via AutoGit Studio', fileData.sha);
+            showToast('קובץ index.html נשמר בהצלחה!', 'success');
+            closeModal();
+          } catch (err) {
+            showToast(`שגיאה בשמירה: ${err.message}`, 'error');
+            btn.disabled = false;
+            btn.textContent = 'שמור ופרסם Commit';
+          }
+        };
+      } catch (err) {
+        document.getElementById('modal-body').innerHTML = `<div class="text-rose-400 text-xs py-4">שגיאה בטעינת index.html: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function toggleHtmlEditorPreview(mode) {
+      const textarea = document.getElementById('inline-html-editor');
+      const iframe = document.getElementById('inline-html-preview');
+      const btnCode = document.getElementById('btn-mode-code');
+      const btnPrev = document.getElementById('btn-mode-preview');
+      if (!textarea || !iframe) return;
+
+      if (mode === 'preview') {
+        iframe.srcdoc = textarea.value;
+        textarea.classList.add('hidden');
+        iframe.classList.remove('hidden');
+        btnPrev.classList.add('bg-white/15', 'text-white', 'font-semibold');
+        btnCode.classList.remove('bg-white/15', 'text-white', 'font-semibold');
+      } else {
+        iframe.classList.add('hidden');
+        textarea.classList.remove('hidden');
+        btnCode.classList.add('bg-white/15', 'text-white', 'font-semibold');
+        btnPrev.classList.remove('bg-white/15', 'text-white', 'font-semibold');
+      }
+    }
+
+    async function openPagesToggleModal(repoName) {
+      const owner = state.user.login;
+      const repoObj = state.repos.find(r => r.name === repoName);
+      const branch = repoObj?.default_branch || 'main';
+
+      openModal({
+        title: `ניהול GitHub Pages — ${repoName}`,
+        bodyHtml: `<div class="py-4 text-center text-xs text-zinc-400">בודק סטטוס חי מול GitHub Pages API...</div>`,
+        footerHtml: `<button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>`
+      });
+
+      let currentlyEnabled = false;
+      try {
+        const livePages = await ghFetch(`/repos/${owner}/${repoName}/pages`);
+        currentlyEnabled = Boolean(livePages && livePages.url);
+      } catch (err) {
+        if (err.status === 404) {
+          currentlyEnabled = false;
+          state.pagesStatuses[repoName] = { state: 'OFFLINE', url: null };
+          renderRepositoriesList();
         }
       }
 
-      const hasVault = /const\s+SALTED_VAULT\s*=/.test(currentHtml);
-
       document.getElementById('modal-body').innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span class="text-zinc-400">ערוך את הקוד ושמור ישירות לענף הראשי של המאגר הציבורי:</span>
-          <div class="flex items-center gap-2">
-            ${hasVault ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">SALTED_VAULT מזוהה</span>` : ''}
-            <button type="button" id="toggle-html-preview-btn" class="glass-btn px-3 py-1 rounded-full text-[11px] text-sky-300 cursor-pointer">תצוגה מקדימה חיה</button>
-          </div>
-        </div>
-        <textarea id="inline-index-html-editor" rows="16" dir="ltr" spellcheck="false" class="glass-input w-full rounded-2xl p-3.5 font-mono text-xs leading-relaxed">${escapeHtml(currentHtml)}</textarea>
-        <iframe id="inline-index-html-preview" sandbox="allow-scripts" class="hidden w-full h-[52vh] rounded-2xl border border-white/15 bg-white"></iframe>
+        <p class="text-xs leading-relaxed">
+          סטטוס נוכחי עבור <code class="text-sky-300 font-mono" dir="ltr">${escapeHtml(repoName)}</code>:
+          <strong class="${currentlyEnabled ? 'text-emerald-300' : 'text-rose-400'}">${currentlyEnabled ? 'פעיל (LIVE)' : 'כבוי (OFFLINE)'}</strong>
+        </p>
+        <p class="text-xs text-zinc-400">
+          ${currentlyEnabled
+            ? 'כיבוי GitHub Pages יסיר את האתר הציבורי מהאוויר (הקוד במאגר יישמר).'
+            : `הפעלת GitHub Pages תפרסם את ענף ${branch} לאתר ציבורי חי.`}
+        </p>
       `;
 
       document.getElementById('modal-footer').innerHTML = `
-        <button type="button" onclick="closeIndexHtmlModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
-        <button type="button" id="save-index-html-btn" class="px-5 py-2 rounded-full bg-cyan-400 text-black font-bold text-xs hover:bg-cyan-300 transition-all cursor-pointer">שמור ופרסם index.html</button>
+        <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+        <button type="button" id="confirm-pages-toggle-btn" class="${currentlyEnabled ? 'glass-btn text-rose-300 border-rose-500/40' : 'liquid-btn-primary'} px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">
+          ${currentlyEnabled ? 'כבה GitHub Pages' : 'הפעל GitHub Pages'}
+        </button>
       `;
 
-      const editorEl = document.getElementById('inline-index-html-editor');
-      const previewEl = document.getElementById('inline-index-html-preview');
-      const previewBtn = document.getElementById('toggle-html-preview-btn');
+      document.getElementById('confirm-pages-toggle-btn').onclick = async () => {
+        const btn = document.getElementById('confirm-pages-toggle-btn');
+        btn.disabled = true;
+        btn.textContent = 'מעדכן...';
 
-      previewBtn.onclick = () => {
-        const showingPreview = !previewEl.classList.contains('hidden');
-        if (showingPreview) {
-          previewEl.classList.add('hidden');
-          editorEl.classList.remove('hidden');
-          previewBtn.textContent = 'תצוגה מקדימה חיה';
-        } else {
-          previewEl.srcdoc = editorEl.value;
-          editorEl.classList.add('hidden');
-          previewEl.classList.remove('hidden');
-          previewBtn.textContent = 'חזור לעריכת קוד';
-        }
-      };
-
-      document.getElementById('save-index-html-btn').onclick = async () => {
-        const saveBtn = document.getElementById('save-index-html-btn');
-        const updatedHtml = editorEl.value;
-        if (!updatedHtml.trim()) {
-          showToast('לא ניתן לשמור קובץ index.html ריק', 'error');
-          return;
-        }
-        saveBtn.disabled = true;
-        saveBtn.textContent = 'שומר ל-GitHub...';
         try {
-          await pushFileToRepo(owner, repoName, 'index.html', updatedHtml, 'Update index.html via AutoGit Studio', currentSha);
-          closeIndexHtmlModal();
-          showToast('קובץ index.html נשמר ופורסם בהצלחה', 'success');
-          if (state.repos.length) pollPagesStatuses(state.repos);
+          if (currentlyEnabled) {
+            try {
+              await ghFetch(`/repos/${owner}/${repoName}/pages`, { method: 'DELETE' });
+            } catch (delErr) {
+              if (delErr.status !== 404) throw delErr;
+            }
+            state.pagesStatuses[repoName] = { state: 'OFFLINE', url: null };
+            if (repoObj) repoObj.has_pages = false;
+            showToast('GitHub Pages כובה בהצלחה', 'info');
+          } else {
+            await enableGitHubPages(owner, repoName, branch);
+            const liveUrl = `https://${owner.toLowerCase()}.github.io/${repoName}/`;
+            state.pagesStatuses[repoName] = { state: 'DEPLOYING', url: liveUrl };
+            if (repoObj) repoObj.has_pages = true;
+            showToast('GitHub Pages הופעל בהצלחה', 'success');
+          }
+          renderRepositoriesList();
+          closeModal();
         } catch (err) {
-          saveBtn.disabled = false;
-          saveBtn.textContent = 'שמור ופרסם index.html';
-          showToast(`שגיאה בשמירת index.html: ${err.message}`, 'error');
+          showToast(`שגיאה בעדכון Pages: ${err.message}`, 'error');
+          btn.disabled = false;
         }
       };
     }
 
-    function closeIndexHtmlModal() {
-      const modalBox = document.getElementById('glass-modal-box');
-      modalBox.classList.remove('max-w-4xl');
-      modalBox.classList.add('max-w-lg');
-      closeModal();
+    async function copyBackendAiSnippet(backendRepoName) {
+      const owner = state.user.login;
+      const baseSlug = getBaseSlug(backendRepoName) || backendRepoName;
+      const frontendRepoName = `${baseSlug}_Frontend`;
+      const alias = state.config.repoAliases?.[baseSlug] || state.config.repoAliases?.[backendRepoName] || baseSlug;
+
+      showToast('שולף SALTED_VAULT מהפרונטאנד המשויך...', 'info');
+
+      try {
+        const fileData = await ghFetch(`/repos/${owner}/${frontendRepoName}/contents/index.html`);
+        const html = base64ToUtf8(fileData.content);
+        const match = html.match(/const\s+SALTED_VAULT\s*=\s*(\{[\s\S]*?\});/);
+        const vaultBlock = match ? `const SALTED_VAULT = ${match[1]};` : 'const SALTED_VAULT = {"salt":"MISSING","iv":"MISSING","cipher":"MISSING"};';
+
+        const promptText = `Build a single-file web frontend connected to my existing AutoGit private JSON backend (${alias}).
+
+### Backend Connection Contract (Zero-Knowledge SALTED_VAULT)
+- **Project Slug:** \`${baseSlug}\`
+- **Private Backend Repository:** \`${owner}/${backendRepoName}\` (stores \`data.json\`)
+- **Encrypted Vault Constant (Injected into Frontend):**
+\`\`\`js
+${vaultBlock}
+\`\`\`
+
+### Required Client-Side Decryption & Data Persistence Logic
+1. Prompt the user for their **App Password** on load (never hardcode plaintext passwords or Worker URLs).
+2. Derive a 256-bit AES-GCM key via Web Crypto \`PBKDF2\` (\`100,000\` iterations, \`SHA-256\`) using \`SALTED_VAULT.salt\`, and decrypt \`SALTED_VAULT.cipher\` with \`SALTED_VAULT.iv\` to obtain the private Cloudflare Worker endpoint (\`backendUrl\`).
+3. Read JSON state via \`GET \${backendUrl}\` and persist updates via \`POST \${backendUrl}\` with \`Content-Type: application/json\`.`;
+
+        await copyToClipboardSafe(promptText);
+        showToast('סניפט AI לחיבור לבקאנד הועתק ללוח!', 'success');
+      } catch (err) {
+        showToast(`לא ניתן לשלוף SALTED_VAULT מתוך ${frontendRepoName}: ${err.message}`, 'error');
+      }
     }
 
-    // Modal: Friendly Repository Alias Editor
-    function openAliasModal(repoName, baseSlug) {
-      const key = baseSlug || repoName;
-      const currentAlias = state.config.repoAliases[key] || '';
-      openModal(
-        'הגדרת כינוי ידידותי',
-        `
-          <p class="text-xs text-zinc-400">הענק שם קריא לפרויקט <code dir="ltr">${escapeHtml(key)}</code> בלי לשנות את שם המאגר ב-GitHub:</p>
-          <input id="alias-modal-input" type="text" value="${escapeAttr(currentAlias)}" placeholder="לדוגמה: מערכת ניהול לקוחות" class="glass-input w-full rounded-xl px-3.5 py-2.5 text-sm" />
+    function openAliasModal(repoName) {
+      const baseSlug = getBaseSlug(repoName);
+      const targetKey = baseSlug || repoName;
+      const currentAlias = state.config.repoAliases?.[targetKey] || state.config.repoAliases?.[repoName] || '';
+
+      openModal({
+        title: `הגדרת כינוי ידידותי — ${targetKey}`,
+        bodyHtml: `
+          <p class="text-xs text-zinc-400">הכינוי יישמר ב-<code class="text-sky-300 font-mono">.studio-config.json</code> ויוצג בחיפוש ובכרטיסי הזוג בלי לשנות את שם המאגר ב-GitHub.</p>
+          <input id="alias-modal-input" type="text" value="${escapeAttr(currentAlias)}" placeholder="לדוגמה: מערכת ניהול לקוחות" class="glass-input w-full rounded-2xl px-4 py-2.5 text-sm" />
         `,
-        `
+        footerHtml: `
           <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
-          <button type="button" id="save-alias-btn" class="px-5 py-2 rounded-full bg-white text-black font-semibold text-xs cursor-pointer">שמור כינוי</button>
+          <button type="button" id="save-alias-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור כינוי</button>
         `
-      );
+      });
+
+      setTimeout(() => document.getElementById('alias-modal-input')?.focus(), 80);
+
       document.getElementById('save-alias-btn').onclick = async () => {
         const val = document.getElementById('alias-modal-input').value.trim();
+        if (!state.config.repoAliases) state.config.repoAliases = {};
         if (val) {
-          state.config.repoAliases[key] = val;
+          state.config.repoAliases[targetKey] = val;
         } else {
-          delete state.config.repoAliases[key];
+          delete state.config.repoAliases[targetKey];
+          delete state.config.repoAliases[repoName];
         }
-        closeModal();
         renderRepositoriesList();
+        closeModal();
         await saveStudioConfig(true);
       };
     }
 
-    // Modal: SHA-256 Salted AI Integration Generator
-    function openSaltedPromptModal(baseSlug) {
+    function openDeleteRepoModal(repoName) {
       const owner = state.user.login;
-      openModal(
-        `חישוב SHA-256 Salted Snippet — ${baseSlug}`,
-        `
-          <p class="text-xs text-zinc-400">הזן את סיסמת האפליקציה כדי להפיק מזהה SHA-256 ייחודי ופרומפט מוכן להדבקה בכלי AI:</p>
-          <div class="flex gap-2">
-            <input id="salt-calc-pwd" type="password" dir="ltr" placeholder="סיסמת האפליקציה..." class="glass-input flex-1 rounded-xl px-3.5 py-2 text-xs" />
-            <button type="button" id="calc-salt-btn" class="px-4 py-2 rounded-xl bg-sky-400 text-black font-bold text-xs cursor-pointer">חשב</button>
-          </div>
-          <div id="salt-output-box" class="hidden space-y-2 pt-2">
-            <label class="block text-[11px] text-zinc-400">פרומפט אינטגרציה מוכן ל-AI:</label>
-            <textarea id="salt-ai-snippet" rows="6" dir="ltr" readonly class="glass-input w-full rounded-xl p-3 font-mono text-[11px] text-emerald-300"></textarea>
-          </div>
-        `,
-        `<button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">סגור</button>`
+      const baseSlug = getBaseSlug(repoName);
+      const pairedFrontend = baseSlug ? `${baseSlug}_Frontend` : null;
+      const pairedBackend = baseSlug ? `${baseSlug}_Backend` : null;
+      const hasPair = Boolean(
+        baseSlug &&
+        state.repos.some(r => r.name === pairedFrontend) &&
+        state.repos.some(r => r.name === pairedBackend)
       );
 
-      document.getElementById('calc-salt-btn').onclick = async () => {
-        const pwd = document.getElementById('salt-calc-pwd').value;
-        if (!pwd) return;
-        const hash = await computeSha256Hex(`${owner}/${baseSlug}::${pwd}`);
-        const snippet = `AutoGit App Integration Context:
-- Project Slug: ${baseSlug}
-- Frontend Live URL: https://${owner.toLowerCase()}.github.io/${baseSlug}_Frontend/
-- Salted Verification Hash (SHA-256): ${hash}
-- Storage Contract: Read/Write JSON via decrypted SALTED_VAULT endpoint (PBKDF2 100k + AES-GCM-256).`;
-        document.getElementById('salt-ai-snippet').value = snippet;
-        document.getElementById('salt-output-box').classList.remove('hidden');
-        copyToClipboardSafe(snippet);
-        showToast('הסניפט חושב והועתק ללוח', 'success');
-      };
-    }
-
-    // Modal: Single or Paired Repository Deletion
-    function openDeleteRepoModal(repoName, baseSlug) {
-      const owner = state.user.login;
-      const hasPair = Boolean(baseSlug);
-      openModal(
-        'מחיקת מאגר לצמיתות',
-        `
-          <p class="text-xs text-zinc-300">פעולה זו תמחק את המאגר מ-GitHub לצמיתות ולא ניתן לשחזר אותה.</p>
-          <div class="bg-rose-500/10 border border-rose-500/25 rounded-2xl p-3 font-mono text-xs text-rose-200" dir="ltr">
-            ${escapeHtml(owner)}/${escapeHtml(repoName)}
-          </div>
-        `,
-        `
-          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
-          <button type="button" id="del-single-btn" class="px-4 py-2 rounded-full bg-rose-500/80 hover:bg-rose-500 text-white font-semibold text-xs cursor-pointer">
-            מחק מאגר זה בלבד
-          </button>
+      openModal({
+        title: `מחיקת מאגר — ${repoName}`,
+        bodyHtml: `
+          <p class="text-xs text-zinc-300 leading-relaxed">
+            פעולה זו תמחק לצמיתות את המאגר <code class="text-rose-300 font-mono" dir="ltr">${escapeHtml(repoName)}</code> מחשבון GitHub שלך. לא ניתן לבטל פעולה זו.
+          </p>
           ${hasPair ? `
-            <button type="button" id="del-pair-btn" class="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs cursor-pointer">
-              מחק את כל הזוג (Backend + Frontend)
-            </button>
+            <label class="flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/25 rounded-2xl p-3 text-xs text-rose-200 cursor-pointer">
+              <input id="delete-paired-checkbox" type="checkbox" checked class="accent-rose-500" />
+              <span>מחק גם את המאגר התואם בזוג (<code class="font-mono" dir="ltr">${escapeHtml(repoName === pairedFrontend ? pairedBackend : pairedFrontend)}</code>)</span>
+            </label>
           ` : ''}
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+          <button type="button" id="confirm-delete-repo-btn" class="px-5 py-2 rounded-full font-semibold text-xs bg-rose-600 hover:bg-rose-500 text-white transition-all cursor-pointer">מחק לצמיתות</button>
         `
-      );
+      });
 
-      document.getElementById('del-single-btn').onclick = async () => {
-        closeModal();
-        await deleteRepositories([repoName]);
-      };
+      document.getElementById('confirm-delete-repo-btn').onclick = async () => {
+        const btn = document.getElementById('confirm-delete-repo-btn');
+        btn.disabled = true;
+        btn.textContent = 'מוחק...';
 
-      if (hasPair) {
-        document.getElementById('del-pair-btn').onclick = async () => {
-          closeModal();
-          await deleteRepositories([`${baseSlug}_Backend`, `${baseSlug}_Frontend`]);
-        };
-      }
-    }
+        const deletePair = document.getElementById('delete-paired-checkbox')?.checked;
+        const targets = deletePair && hasPair ? [pairedBackend, pairedFrontend] : [repoName];
 
-    async function deleteRepositories(repoNames) {
-      const owner = state.user.login;
-      for (const name of repoNames) {
         try {
-          await ghFetch(`/repos/${owner}/${name}`, { method: 'DELETE' });
-          delete state.config.repoAliases[name];
-          showToast(`המאגר ${name} נמחק`, 'info');
-        } catch (err) {
-          if (err.status !== 404) {
-            showToast(`שגיאה במחיקת ${name}: ${err.message}`, 'error');
+          for (const target of targets) {
+            await ghFetch(`/repos/${owner}/${target}`, { method: 'DELETE' });
           }
+          state.repos = state.repos.filter(r => !targets.includes(r.name));
+          renderRepositoriesList();
+          closeModal();
+          showToast(targets.length > 1 ? 'זוג המאגרים נמחק בהצלחה' : 'המאגר נמחק בהצלחה', 'success');
+        } catch (err) {
+          showToast(`שגיאה במחיקה: ${err.message} (ודא של-PAT יש הרשאת delete_repo)`, 'error');
+          btn.disabled = false;
+          btn.textContent = 'מחק לצמיתות';
         }
-      }
-      await loadRepositories(false);
+      };
     }
 
     /**
      * ============================================================================
-     * 9. SETTINGS, HEALTH CHECK & 5-STOP PALETTE CUSTOMIZER
+     * 9. SETTINGS, PALETTE CUSTOMIZER, HEALTH CHECKS & DOCS
      * ============================================================================
      */
     function syncSettingsInputsFromState() {
-      document.getElementById('setting-worker-url').value = state.config.workerUrl || DEFAULT_WORKER_URL;
-      document.getElementById('setting-backend-template').value = state.config.backendTemplateRepo || '_Template_Backend';
-      document.getElementById('setting-frontend-template').value = state.config.frontendTemplateRepo || '_Template_Frontend';
-      renderPaletteInputs();
+      const workerEl = document.getElementById('setting-worker-url');
+      const beEl = document.getElementById('setting-backend-template');
+      const feEl = document.getElementById('setting-frontend-template');
+      if (workerEl) workerEl.value = state.config.workerUrl || DEFAULT_WORKER_URL;
+      if (beEl) beEl.value = state.config.backendTemplateRepo || '_Template_Backend';
+      if (feEl) feEl.value = state.config.frontendTemplateRepo || '_Template_Frontend';
+
+      updateGlassTransparency(state.config.glassTransparency ?? 0.42, false);
+      applyRepoGridCols(state.config.repoGridCols ?? 2, false);
+      renderPaletteStopsUI();
     }
 
-    function renderPaletteInputs() {
+    function applyRepoGridCols(cols, persist = false) {
+      const allowedSteps = [1, 2, 4, 6];
+      const numeric = Number(cols) || 2;
+      const clamped = allowedSteps.reduce((prev, curr) =>
+        Math.abs(curr - numeric) < Math.abs(prev - numeric) ? curr : prev
+      );
+      state.config.repoGridCols = clamped;
+
+      const mainStage = document.getElementById('main-stage');
+      const container = document.getElementById('repos-container');
+      const labelEl = document.getElementById('grid-cols-label');
+      const decBtn = document.getElementById('grid-cols-dec-btn');
+      const incBtn = document.getElementById('grid-cols-inc-btn');
+
+      if (mainStage) {
+        mainStage.classList.toggle('max-w-[96rem]', clamped >= 6);
+        mainStage.classList.toggle('max-w-6xl', clamped < 6);
+      }
+
+      if (container) {
+        container.classList.remove(
+          'md:grid-cols-1', 'md:grid-cols-2', 'md:grid-cols-3', 'lg:grid-cols-3', 'lg:grid-cols-4', 'xl:grid-cols-6'
+        );
+        if (clamped === 1) {
+          container.classList.add('md:grid-cols-1');
+        } else if (clamped === 2) {
+          container.classList.add('md:grid-cols-2');
+        } else if (clamped === 4) {
+          container.classList.add('md:grid-cols-2', 'lg:grid-cols-4');
+        } else {
+          container.classList.add('md:grid-cols-2', 'lg:grid-cols-4', 'xl:grid-cols-6');
+        }
+      }
+
+      if (labelEl) {
+        labelEl.textContent = clamped === 1 ? '1 בשורה' : `${clamped} בשורה`;
+      }
+      if (decBtn) decBtn.disabled = clamped <= 1;
+      if (incBtn) incBtn.disabled = clamped >= 6;
+
+      if (state.repos.length) {
+        renderRepositoriesList();
+      }
+      if (persist && state.user) {
+        saveStudioConfig(false);
+      }
+    }
+
+    function changeRepoGridCols(delta) {
+      const steps = [1, 2, 4, 6];
+      const current = Number(state.config.repoGridCols) || 2;
+      const idx = steps.indexOf(current);
+      const safeIdx = idx === -1 ? 1 : idx;
+      const nextIdx = Math.max(0, Math.min(steps.length - 1, safeIdx + (delta > 0 ? 1 : -1)));
+      applyRepoGridCols(steps[nextIdx], true);
+    }
+
+    function updateGlassTransparency(val, applyToSphere = true) {
+      const num = Math.max(0, Math.min(1, parseFloat(val)));
+      state.config.glassTransparency = num;
+      document.documentElement.style.setProperty('--lg-transparency', String(num));
+      const slider = document.getElementById('glass-transparency-slider');
+      const label = document.getElementById('glass-transparency-label');
+      if (slider) slider.value = String(num);
+      if (label) label.textContent = `${Math.round(num * 100)}%`;
+    }
+
+    function renderPaletteStopsUI() {
       const container = document.getElementById('palette-stops-container');
+      if (!container) return;
+
       container.innerHTML = state.config.readyPalette.map((hex, idx) => `
-        <label class="flex flex-col items-center gap-1.5 bg-black/40 border border-white/10 rounded-2xl p-2 cursor-pointer hover:border-white/25 transition-all">
+        <label class="flex flex-col items-center gap-1.5 bg-black/40 border border-white/10 rounded-2xl p-2.5 cursor-pointer hover:border-white/25 transition-all">
           <input
             type="color"
             value="${escapeAttr(hex)}"
-            oninput="updateReadyPaletteStop(${idx}, this.value)"
-            class="w-9 h-9 rounded-xl bg-transparent border-none cursor-pointer"
+            oninput="updatePaletteStop(${idx}, this.value)"
+            class="w-9 h-9 rounded-full border-0 bg-transparent cursor-pointer"
           />
           <span class="text-[10px] font-mono text-zinc-400" dir="ltr">${escapeHtml(hex.toUpperCase())}</span>
         </label>
       `).join('');
     }
 
-    function updateReadyPaletteStop(index, newHex) {
+    function updatePaletteStop(index, newHex) {
       state.config.readyPalette[index] = newHex;
       if (state.sphereMode === 'ready') {
         sphereAnim.targetColors = state.config.readyPalette.map(hexToRgb);
       }
-      renderPaletteInputs();
+      renderPaletteStopsUI();
     }
 
     function applyPresetPalette(presetKey) {
-      if (!PRESET_READY_PALETTES[presetKey]) return;
-      state.config.readyPalette = [...PRESET_READY_PALETTES[presetKey]];
+      const preset = PRESET_READY_PALETTES[presetKey];
+      if (!preset) return;
+      state.config.readyPalette = [...preset];
       if (state.sphereMode === 'ready') {
         sphereAnim.targetColors = state.config.readyPalette.map(hexToRgb);
       }
-      renderPaletteInputs();
-      showToast('ערכת הצבעים הוחלה (לחץ שמור לסנכרון לענן)', 'info');
+      renderPaletteStopsUI();
+      showToast('ערכת הצבעים הוחלה', 'info');
     }
 
     function resetPaletteToDefault() {
-      applyPresetPalette('ocean');
+      state.config.readyPalette = [...DEFAULT_PALETTES.ready];
+      if (state.sphereMode === 'ready') {
+        sphereAnim.targetColors = state.config.readyPalette.map(hexToRgb);
+      }
+      renderPaletteStopsUI();
     }
 
     async function checkWorkerAndAppHealth() {
-      const workerInput = document.getElementById('setting-worker-url').value.trim();
-      const beTplInput = document.getElementById('setting-backend-template').value.trim();
-      const feTplInput = document.getElementById('setting-frontend-template').value.trim();
-      if (workerInput) state.config.workerUrl = workerInput;
-      if (beTplInput) state.config.backendTemplateRepo = beTplInput;
-      if (feTplInput) state.config.frontendTemplateRepo = feTplInput;
-
       const workerResEl = document.getElementById('health-worker-result');
-      const ghAppResEl = document.getElementById('health-ghapp-result');
-      const beTplStatusEl = document.getElementById('status-be-template');
-      const feTplStatusEl = document.getElementById('status-fe-template');
-      const dotEl = document.getElementById('worker-status-dot');
+      const appResEl = document.getElementById('health-ghapp-result');
+      const statusDot = document.getElementById('worker-status-dot');
+      const beTplEl = document.getElementById('status-be-template');
+      const feTplEl = document.getElementById('status-fe-template');
 
-      workerResEl.textContent = 'בודק...';
-      ghAppResEl.textContent = 'בודק...';
-      if (beTplStatusEl) beTplStatusEl.textContent = 'בודק...';
-      if (feTplStatusEl) feTplStatusEl.textContent = 'בודק...';
+      const workerInput = document.getElementById('setting-worker-url')?.value.trim();
+      if (workerInput) state.config.workerUrl = workerInput;
 
       try {
         const ping = await workerFetch('/ping');
-        workerResEl.textContent = `OK (${ping?.mode || 'proxy'})`;
-        workerResEl.className = 'font-mono text-emerald-300';
-        dotEl.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400';
+        if (workerResEl) {
+          workerResEl.textContent = `OK (${ping.mode || 'proxy'} • Ray: ${ping.cfRay || 'active'})`;
+          workerResEl.className = 'font-mono text-emerald-300';
+        }
+        if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]';
       } catch (err) {
-        workerResEl.textContent = `OFFLINE (${err.message})`;
-        workerResEl.className = 'font-mono text-rose-400';
-        dotEl.className = 'w-2 h-2 rounded-full bg-rose-400';
+        if (workerResEl) {
+          workerResEl.textContent = `ERROR: ${err.message}`;
+          workerResEl.className = 'font-mono text-rose-400';
+        }
+        if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
       }
 
       if (state.user) {
         const owner = state.user.login;
         try {
           const appStatus = await workerFetch(`/gh-app-status/${owner}`);
-          ghAppResEl.textContent = appStatus?.installed
-            ? `Installed (#${appStatus.installationId || 'active'})`
-            : 'Not Installed';
-          ghAppResEl.className = appStatus?.installed ? 'font-mono text-emerald-300' : 'font-mono text-amber-300';
+          if (appResEl) {
+            appResEl.textContent = appStatus.installed
+              ? `מותקן (ID: ${appStatus.installationId})`
+              : 'לא מותקן בחשבון';
+            appResEl.className = appStatus.installed ? 'font-mono text-emerald-300' : 'font-mono text-amber-300';
+          }
         } catch (err) {
-          ghAppResEl.textContent = `Check Unavailable`;
-          ghAppResEl.className = 'font-mono text-zinc-400';
-        }
-
-        // Verify template repos on GitHub
-        try {
-          const beRepo = await ghFetch(`/repos/${owner}/${state.config.backendTemplateRepo}`);
-          if (beTplStatusEl) {
-            beTplStatusEl.textContent = `נמצא (${beRepo.private ? 'PRIVATE' : 'PUBLIC'} • ${beRepo.default_branch})`;
-            beTplStatusEl.className = 'font-mono text-emerald-300';
-          }
-        } catch (_) {
-          if (beTplStatusEl) {
-            beTplStatusEl.textContent = `לא נמצא (${state.config.backendTemplateRepo})`;
-            beTplStatusEl.className = 'font-mono text-rose-400';
+          if (appResEl) {
+            appResEl.textContent = `שגיאה: ${err.message}`;
+            appResEl.className = 'font-mono text-rose-400';
           }
         }
 
-        try {
-          const feRepo = await ghFetch(`/repos/${owner}/${state.config.frontendTemplateRepo}`);
-          if (feTplStatusEl) {
-            feTplStatusEl.textContent = `נמצא (${feRepo.private ? 'PRIVATE' : 'PUBLIC'} • ${feRepo.default_branch})`;
-            feTplStatusEl.className = 'font-mono text-emerald-300';
-          }
-        } catch (_) {
-          if (feTplStatusEl) {
-            feTplStatusEl.textContent = `לא נמצא (${state.config.frontendTemplateRepo})`;
-            feTplStatusEl.className = 'font-mono text-rose-400';
+        const beName = (document.getElementById('setting-backend-template')?.value || state.config.backendTemplateRepo || '_Template_Backend').trim();
+        const feName = (document.getElementById('setting-frontend-template')?.value || state.config.frontendTemplateRepo || '_Template_Frontend').trim();
+
+        for (const [repoName, el] of [[beName, beTplEl], [feName, feTplEl]]) {
+          if (!el) continue;
+          try {
+            const info = await ghFetch(`/repos/${owner}/${repoName}`);
+            el.textContent = `זמין (${info.default_branch || 'main'})`;
+            el.className = 'font-mono text-emerald-300';
+          } catch (_) {
+            el.textContent = `לא נמצא (${repoName})`;
+            el.className = 'font-mono text-rose-400';
           }
         }
       }
     }
 
     async function updatePatFromSettings() {
-      const newPat = document.getElementById('setting-pat-input').value.trim();
-      if (!newPat) return;
+      const newPat = document.getElementById('setting-pat-input')?.value.trim();
+      if (!newPat) {
+        showToast('הזן טוקן תקין', 'error');
+        return;
+      }
       await authenticateWithPat(newPat);
     }
 
-    /**
-     * ============================================================================
-     * 10. DOCS VIEWER / EDITOR & AI PROMPT EXPORTER
-     * ============================================================================
-     */
     function renderDocsMarkdown() {
       const viewer = document.getElementById('docs-viewer-card');
-      if (window.marked) {
-        viewer.innerHTML = marked.parse(state.readmeContent || DEFAULT_README_MD);
-      } else {
-        viewer.textContent = state.readmeContent;
+      const textarea = document.getElementById('docs-markdown-textarea');
+      if (textarea) textarea.value = state.readmeContent;
+      if (viewer) {
+        viewer.innerHTML = window.marked ? marked.parse(state.readmeContent) : `<pre>${escapeHtml(state.readmeContent)}</pre>`;
       }
-      document.getElementById('docs-markdown-textarea').value = state.readmeContent;
     }
 
     function toggleDocsEditMode() {
       const viewer = document.getElementById('docs-viewer-card');
       const editor = document.getElementById('docs-editor-card');
+      const btn = document.getElementById('toggle-docs-edit-btn');
       const isEditing = !editor.classList.contains('hidden');
-      viewer.classList.toggle('hidden', !isEditing);
-      editor.classList.toggle('hidden', isEditing);
+
+      if (isEditing) {
+        editor.classList.add('hidden');
+        viewer.classList.remove('hidden');
+        btn.textContent = 'ערוך README';
+      } else {
+        document.getElementById('docs-markdown-textarea').value = state.readmeContent;
+        viewer.classList.add('hidden');
+        editor.classList.remove('hidden');
+        btn.textContent = 'חזור לתצוגה';
+      }
     }
 
     async function saveDocsReadme() {
+      if (!state.user) return;
       const owner = state.user.login;
-      const updated = document.getElementById('docs-markdown-textarea').value;
+      const newContent = document.getElementById('docs-markdown-textarea').value;
+
       try {
         const res = await pushFileToRepo(
           owner,
           STUDIO_BACKEND_REPO,
           'README.md',
-          updated,
-          'Update README.md via AutoGit Studio Docs',
+          newContent,
+          'Update README.md via AutoGit Studio',
           state.readmeSha
         );
         if (res?.content?.sha) state.readmeSha = res.content.sha;
-        state.readmeContent = updated;
+        state.readmeContent = newContent;
         renderDocsMarkdown();
         toggleDocsEditMode();
-        showToast('התיעוד נשמר ב-GitHub', 'success');
+        showToast('קובץ README.md נשמר ל-GitHub', 'success');
       } catch (err) {
         showToast(`שגיאה בשמירת תיעוד: ${err.message}`, 'error');
       }
     }
 
-    function copyAiBuilderPrompt(btn) {
-      const promptText = `You are building a frontend module compatible with AutoGit Zero-Knowledge Architecture.
-1. Keep everything inside a single index.html file.
-2. Preserve this exact vault placeholder so AutoGit can inject the AES-GCM-256 encrypted Cloudflare Worker endpoint:
-const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOLDER"};
-3. Derive the AES-GCM key at runtime via Web Crypto PBKDF2 (100,000 iterations, SHA-256) from the user's password, decrypt SALTED_VAULT.cipher using SALTED_VAULT.salt and SALTED_VAULT.iv, and use the decrypted URL for GET/POST JSON persistence.`;
-      copyToClipboardSafe(promptText);
-      showToast('פרומפט האינטגרציה הועתק ללוח', 'success');
+    async function copyAiBuilderPrompt() {
+      const prompt = `You are integrating with AutoGit (Zero-Server Full-Stack GitHub Studio).
+- Frontend apps store an AES-GCM-256 encrypted endpoint inside \`const SALTED_VAULT = {"salt":"...","iv":"...","cipher":"..."};\`.
+- Derive the decryption key from the user's password via Web Crypto PBKDF2 (100,000 iterations, SHA-256) and decrypt \`SALTED_VAULT\` to obtain the private Cloudflare Worker endpoint (\`https://<worker>/<owner>/<slug>_Backend\`).
+- Read JSON state via \`GET <endpoint>\` and persist JSON updates via \`POST <endpoint>\`.`;
+      await copyToClipboardSafe(prompt);
+      showToast('פרומפט אינטגרציית AI הועתק ללוח', 'success');
     }
 
     /**
      * ============================================================================
-     * 11. MODALS, TOASTS & SECURITY ESCAPING UTILITIES
+     * 10. MODAL, TOAST, CLIPBOARD & BOOTSTRAP
      * ============================================================================
      */
-    function copyToClipboardSafe(text) {
-      try {
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.setAttribute('readonly', '');
-        textarea.style.position = 'fixed';
-        textarea.style.top = '-9999px';
-        textarea.style.left = '-9999px';
-        document.body.appendChild(textarea);
-        textarea.select();
-        textarea.setSelectionRange(0, textarea.value.length);
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
-      } catch (_) {}
-    }
-
-    function openModal(title, bodyHtml, footerHtml) {
+    function openModal({ title, bodyHtml, footerHtml = '' }) {
+      const backdrop = document.getElementById('glass-modal-backdrop');
+      const modalBox = document.getElementById('glass-modal-box');
+      modalBox.classList.remove('max-w-4xl');
+      modalBox.classList.add('max-w-lg');
       document.getElementById('modal-title').textContent = title;
       document.getElementById('modal-body').innerHTML = bodyHtml;
       document.getElementById('modal-footer').innerHTML = footerHtml;
-      document.getElementById('glass-modal-backdrop').classList.remove('hidden');
+      backdrop.classList.remove('hidden');
     }
 
     function closeModal() {
-      const modalBox = document.getElementById('glass-modal-box');
-      if (modalBox) {
-        modalBox.classList.remove('max-w-4xl');
-        modalBox.classList.add('max-w-lg');
-      }
       document.getElementById('glass-modal-backdrop').classList.add('hidden');
     }
 
@@ -2773,31 +3488,51 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      const borderStyle =
-        type === 'error' ? 'border-rose-500/40 text-rose-200' :
-        type === 'success' ? 'border-emerald-500/40 text-emerald-200' :
+      const pill = document.createElement('div');
+      const accent =
+        type === 'success' ? 'border-emerald-400/40 text-emerald-200' :
+        type === 'error' ? 'border-rose-400/40 text-rose-200' :
         'border-white/20 text-white';
 
-      el.className = `liquid-glass px-4 py-2.5 rounded-full text-xs font-medium shadow-2xl border ${borderStyle} transition-all duration-300 transform translate-y-0 opacity-100`;
-      el.textContent = message;
-      container.appendChild(el);
+      pill.className = `liquid-glass px-4 py-2.5 rounded-full text-xs font-medium ${accent} shadow-2xl transition-all duration-300 opacity-0 -translate-y-2`;
+      pill.textContent = message;
+      container.appendChild(pill);
+
+      requestAnimationFrame(() => {
+        pill.classList.remove('opacity-0', '-translate-y-2');
+      });
 
       setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(-10px)';
-        setTimeout(() => el.remove(), 300);
+        pill.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => pill.remove(), 300);
       }, 3200);
     }
 
-    function copyTextById(elementId, btnEl) {
-      const text = document.getElementById(elementId)?.textContent || '';
-      copyToClipboardSafe(text);
+    async function copyToClipboardSafe(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    async function copyTextById(elId, btnEl) {
+      const text = document.getElementById(elId)?.textContent || '';
+      if (!text) return;
+      await copyToClipboardSafe(text);
       if (btnEl) {
         const orig = btnEl.textContent;
         btnEl.textContent = 'הועתק!';
-        setTimeout(() => (btnEl.textContent = orig), 1500);
+        setTimeout(() => { btnEl.textContent = orig; }, 1600);
       }
+      showToast('הועתק ללוח', 'success');
     }
 
     function escapeHtml(str) {
@@ -2805,32 +3540,25 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+        .replace(/"/g, '&quot;');
     }
 
     function escapeAttr(str) {
-      return escapeHtml(str);
+      return String(str ?? '').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
     }
 
-    /**
-     * ============================================================================
-     * 12. BOOTSTRAP APPLICATION
-     * ============================================================================
-     */
-    (async function initAutoGit() {
+    window.addEventListener('load', () => {
       requestAnimationFrame(renderSphereFrame);
-      syncSettingsInputsFromState();
       renderDocsMarkdown();
+      renderPaletteStopsUI();
+      applyRepoGridCols(state.config.repoGridCols ?? 2, false);
 
       if (state.pat) {
-        setSphereMode('awake');
-        document.getElementById('pat-input').value = state.pat;
-        await authenticateWithPat(state.pat);
+        authenticateWithPat(state.pat);
       } else {
         setSphereMode('initial');
       }
-    })();
+    });
   </script>
 </body>
 </html>

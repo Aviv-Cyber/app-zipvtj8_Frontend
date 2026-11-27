@@ -2,11 +2,11 @@
 <html lang="he" dir="rtl" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#050507" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AutoGit</title>
+  <title>AutoGit — סטודיו אוטומציה Full-Stack ללא שרת</title>
   <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
   <link id="dynamic-manifest" rel="manifest" href="" />
@@ -65,8 +65,17 @@
       background-color: var(--bg-base);
       color: #f4f4f6;
       min-height: 100vh;
+      min-height: 100dvh;
       overflow-x: hidden;
+      width: 100%;
       font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+
+    /* Prevent iOS Safari auto-zoom on input focus (< 16px triggers zoom) */
+    @media (max-width: 640px) {
+      input, textarea, select {
+        font-size: 16px !important;
+      }
     }
 
     /* Ambient Mesh Background */
@@ -399,8 +408,8 @@
     /* Sphere Container & Halo */
     .sphere-stage {
       position: relative;
-      width: 290px;
-      height: 290px;
+      width: min(290px, 76vw);
+      height: min(290px, 76vw);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -415,8 +424,8 @@
 
     #sphereBurstCanvas {
       position: absolute;
-      width: 440px;
-      height: 440px;
+      width: min(440px, 98vw);
+      height: min(440px, 98vw);
       pointer-events: none;
       z-index: 1;
     }
@@ -424,18 +433,20 @@
     #liquidSphere {
       position: relative;
       z-index: 2;
-      width: 248px;
-      height: 248px;
+      width: min(248px, 64vw);
+      height: min(248px, 64vw);
       border-radius: 9999px;
       filter: drop-shadow(0 28px 48px rgba(0, 0, 0, 0.85));
       will-change: transform;
     }
 
-    /* Floating Bottom Dock with Scroll-Edge Collapse */
+    /* Floating Bottom Dock with Scroll-Edge Collapse & iPhone Safe-Area */
     #floating-bottom-dock {
       position: fixed;
-      bottom: 22px;
+      bottom: calc(12px + env(safe-area-inset-bottom, 0px));
       left: 50%;
+      width: max-content;
+      max-width: calc(100vw - 16px);
       transform: translateX(-50%) translateY(140px);
       z-index: 50;
       opacity: 0;
@@ -444,6 +455,12 @@
         transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
         opacity 0.45s ease,
         filter 0.45s ease;
+    }
+
+    @media (min-width: 640px) {
+      #floating-bottom-dock {
+        bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+      }
     }
 
     #floating-bottom-dock.dock-awake {
@@ -474,8 +491,12 @@
       position: relative;
       display: flex;
       align-items: center;
-      gap: 4px;
-      padding: 6px;
+      gap: 2px;
+      padding: 5px;
+      max-width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
       border-radius: 9999px;
       background:
         radial-gradient(
@@ -497,14 +518,18 @@
         0 0 0 1px rgba(255, 255, 255, 0.05),
         inset 0 1.8px 1.2px rgba(255, 255, 255, calc(var(--lg-specular-alpha) + 0.08)),
         inset 0 -1.5px 2px rgba(255, 255, 255, 0.08);
-      touch-action: pan-y;
+      touch-action: pan-x pan-y;
+    }
+
+    .dock-pill::-webkit-scrollbar {
+      display: none;
     }
 
     #dock-indicator {
       position: absolute;
-      top: 6px;
+      top: 5px;
       left: 0;
-      height: calc(100% - 12px);
+      height: calc(100% - 10px);
       border-radius: 9999px;
       background:
         radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.07) 60%, transparent 100%),
@@ -526,34 +551,34 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      min-height: 44px;
-      padding: 9px 15px;
+      gap: 5px;
+      min-height: 40px;
+      padding: 7px 10px;
       border-radius: 9999px;
-      font-size: 0.84rem;
+      font-size: 0.76rem;
       font-weight: 500;
       color: rgba(255, 255, 255, 0.68);
       white-space: nowrap;
+      flex-shrink: 0;
       transition: color 0.25s ease, transform 0.2s ease;
       cursor: pointer;
       user-select: none;
     }
 
-    .dock-tab-btn:hover {
-      color: rgba(255, 255, 255, 0.96);
-    }
-
-    .dock-tab-btn.active {
-      color: #ffffff;
-      font-weight: 600;
-    }
-
-    /* Accessibility Overrides (Reduce Transparency, Increase Contrast, Reduce Motion) */
-    @media (prefers-reduced-transparency: reduce) {
-      .liquid-glass, .liquid-pill, .glass-btn, .dock-pill, .glass-toolbar-group {
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
-        background: #161822 !important;
+    @media (min-width: 640px) {
+      .dock-pill {
+        gap: 4px;
+        padding: 6px;
+      }
+      #dock-indicator {
+        top: 6px;
+        height: calc(100% - 12px);
+      }
+      .dock-tab-btn {
+        gap: 7px;
+        min-height: 44px;
+        padding: 9px 15px;
+        font-size: 0.84rem;
       }
     }
 
@@ -683,56 +708,56 @@
   <div class="ambient-backdrop"></div>
 
   <!-- Top Minimal Glass Header -->
-  <header id="top-header" class="relative z-30 max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-2 flex items-center justify-between transition-all duration-500">
-    <div class="flex items-center gap-3">
-      <div class="w-9 h-9 rounded-2xl liquid-glass flex items-center justify-center relative overflow-hidden">
+  <header id="top-header" class="relative z-30 max-w-6xl mx-auto px-3.5 sm:px-6 pt-[max(14px,env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2 transition-all duration-500">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 rounded-2xl liquid-glass flex items-center justify-center relative overflow-hidden shrink-0">
         <canvas id="headerMiniSphere" width="44" height="44" class="w-7 h-7 rounded-full"></canvas>
       </div>
-      <div>
-        <div class="flex items-center gap-2">
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5 sm:gap-2">
           <span class="font-bold tracking-tight text-base sm:text-lg text-white">AutoGit</span>
-          <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-sky-300 border border-white/10">Zero-Server</span>
+          <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-sky-300 border border-white/10 shrink-0">Zero-Server</span>
         </div>
-        <p id="header-subtitle" class="text-[11px] text-zinc-400">מחולל אפליקציות Full-Stack בהקשה אחת</p>
+        <p id="header-subtitle" class="text-[11px] text-zinc-400 truncate">מחולל אפליקציות Full-Stack בהקשה אחת</p>
       </div>
     </div>
 
     <!-- Authenticated Status Pill -->
-    <div id="header-auth-badge" class="hidden items-center gap-2.5 liquid-glass px-3 py-1.5 rounded-full">
-      <span id="worker-status-dot" class="w-2 h-2 rounded-full bg-zinc-500" title="סטטוס Cloudflare Worker"></span>
-      <span id="header-owner-name" class="text-xs font-mono text-zinc-200" dir="ltr">@user</span>
-      <img id="header-avatar" src="" alt="Avatar" class="w-6 h-6 rounded-full border border-white/20 object-cover" />
+    <div id="header-auth-badge" class="hidden items-center gap-2 liquid-glass px-2.5 sm:px-3 py-1.5 rounded-full shrink-0 max-w-[44vw]">
+      <span id="worker-status-dot" class="w-2 h-2 rounded-full bg-zinc-500 shrink-0" title="סטטוס Cloudflare Worker"></span>
+      <span id="header-owner-name" class="text-[11px] sm:text-xs font-mono text-zinc-200 truncate" dir="ltr">@user</span>
+      <img id="header-avatar" src="" alt="Avatar" class="w-6 h-6 rounded-full border border-white/20 object-cover shrink-0" />
     </div>
   </header>
 
   <!-- Main Content Stage -->
-  <main id="main-stage" class="relative z-20 max-w-6xl mx-auto px-4 sm:px-6 pb-32 pt-2 transition-all duration-300">
+  <main id="main-stage" class="relative z-20 max-w-6xl mx-auto px-3.5 sm:px-6 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] pt-2 transition-all duration-300">
 
     <!-- =========================================================
          TAB 1: CREATE / LIQUID SPHERE STUDIO (tab-create)
          ========================================================= -->
     <section id="tab-create" class="tab-view active">
-      <div class="min-h-[74vh] flex flex-col items-center justify-center text-center px-2">
+      <div class="min-h-[calc(100dvh-11rem)] flex flex-col items-center justify-center text-center px-1 sm:px-2 py-2">
 
         <!-- Interactive 3D Liquid Sphere + Particle Burst Stage -->
-        <div id="sphereStage" class="sphere-stage mb-4" title="הקש להפעלה או גרור לסיבוב תלת-ממדי">
+        <div id="sphereStage" class="sphere-stage mb-3 sm:mb-4" title="הקש להפעלה או גרור לסיבוב תלת-ממדי">
           <canvas id="sphereBurstCanvas" width="440" height="440"></canvas>
           <canvas id="liquidSphere" width="260" height="260"></canvas>
         </div>
 
         <!-- Dynamic State Title & Subtext -->
-        <div class="max-w-md mx-auto mb-6 transition-all duration-300">
-          <h1 id="sphere-state-title" class="text-2xl sm:text-3xl font-bold tracking-tight text-white mb-1.5">
+        <div class="max-w-md mx-auto mb-5 sm:mb-6 px-2 transition-all duration-300">
+          <h1 id="sphere-state-title" class="text-xl sm:text-3xl font-bold tracking-tight text-white mb-1.5">
             מוכן להתחלה
           </h1>
-          <p id="sphere-state-desc" class="text-sm text-zinc-400 leading-relaxed">
+          <p id="sphere-state-desc" class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
             הקש על הספירה כדי להעיר את הסטודיו ולהתחבר ל-GitHub
           </p>
         </div>
 
         <!-- Awake State: GitHub PAT Input Pill -->
-        <form id="pat-pill-form" class="hidden w-full max-w-md mx-auto liquid-pill rounded-full p-1.5 flex items-center gap-2">
-          <div class="pr-3 text-zinc-400">
+        <form id="pat-pill-form" class="hidden w-full max-w-md mx-auto liquid-pill rounded-full p-1.5 flex items-center gap-1.5 sm:gap-2">
+          <div class="pr-2.5 sm:pr-3 text-zinc-400 shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
             </svg>
@@ -743,12 +768,12 @@
             dir="ltr"
             autocomplete="off"
             placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-            class="flex-1 bg-transparent border-none text-sm font-mono text-white placeholder-zinc-500 focus:outline-none px-2 py-2"
+            class="flex-1 min-w-0 bg-transparent border-none text-sm font-mono text-white placeholder-zinc-500 focus:outline-none px-1.5 sm:px-2 py-2"
           />
           <button
             type="submit"
             id="pat-submit-btn"
-            class="liquid-btn-primary px-5 py-2.5 rounded-full font-semibold text-xs sm:text-sm shrink-0 cursor-pointer"
+            class="liquid-btn-primary px-4 sm:px-5 py-2.5 rounded-full font-semibold text-xs sm:text-sm shrink-0 cursor-pointer"
           >
             חיבור
           </button>
@@ -756,8 +781,8 @@
 
         <!-- Ready State: App Password Provisioning Pill -->
         <form id="provision-pill-form" class="hidden w-full max-w-lg mx-auto">
-          <div class="liquid-pill rounded-full p-1.5 flex items-center gap-2">
-            <div class="pr-3.5 text-zinc-300">
+          <div class="liquid-pill rounded-full p-1.5 flex items-center gap-1.5 sm:gap-2">
+            <div class="pr-2.5 sm:pr-3.5 text-zinc-300 shrink-0">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
               </svg>
@@ -767,18 +792,18 @@
               type="password"
               dir="ltr"
               autocomplete="new-password"
-              placeholder="הזן סיסמת הצפנה לאפליקציה החדשה..."
-              class="flex-1 bg-transparent border-none text-sm text-white placeholder-zinc-500 focus:outline-none px-2 py-2.5 text-right"
+              placeholder="סיסמת הצפנה לאפליקציה..."
+              class="flex-1 min-w-0 bg-transparent border-none text-sm text-white placeholder-zinc-500 focus:outline-none px-1.5 sm:px-2 py-2.5 text-right"
             />
             <button
               type="submit"
               id="provision-submit-btn"
-              class="liquid-btn-primary px-6 py-2.5 rounded-full font-bold text-xs sm:text-sm shrink-0 cursor-pointer"
+              class="liquid-btn-primary px-4 sm:px-6 py-2.5 rounded-full font-bold text-xs sm:text-sm shrink-0 cursor-pointer"
             >
               צור אפליקציה
             </button>
           </div>
-          <div class="mt-3 flex items-center justify-center gap-4 text-[11px] text-zinc-500">
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-zinc-500 px-2">
             <span class="flex items-center gap-1.5">
               <span class="w-1.5 h-1.5 rounded-full bg-zinc-300"></span>
               הצפנת AES-GCM-256
@@ -786,7 +811,7 @@
             <span>•</span>
             <span>PBKDF2 100K</span>
             <span>•</span>
-            <span>פריסת GitHub Pages אוטומטית</span>
+            <span>GitHub Pages אוטומטי</span>
           </div>
         </form>
 
@@ -848,15 +873,15 @@
     <!-- =========================================================
          TAB 2: REPOSITORIES MANAGER (tab-repos)
          ========================================================= -->
-    <section id="tab-repos" class="tab-view pt-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <section id="tab-repos" class="tab-view pt-2 sm:pt-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-5 sm:mb-6">
         <div>
-          <h2 class="text-xl sm:text-2xl font-bold text-white">ניהול מאגרים ופרויקטים</h2>
-          <p class="text-xs sm:text-sm text-zinc-400">ניטור סטטוס GitHub Pages חי, עריכת <code class="text-sky-300 font-mono">data.json</code>, כינויים ומחיקה מצומדת</p>
+          <h2 class="text-lg sm:text-2xl font-bold text-white">ניהול מאגרים ופרויקטים</h2>
+          <p class="text-xs sm:text-sm text-zinc-400">ניטור סטטוס GitHub Pages חי, עריכת <code class="text-sky-300 font-mono">index.html</code>, כינויים ומחיקה מצומדת</p>
         </div>
-        <div class="flex items-center gap-2.5">
-          <!-- Liquid Glass Grid Density Stepper (- / +) -->
-          <div class="glass-toolbar-group" role="group" aria-label="שליטה בפריסת עמודות הכרטיסיות">
+        <div class="flex items-center justify-between sm:justify-end gap-2.5">
+          <!-- Liquid Glass Grid Density Stepper (- / +) — visible on tablet/desktop where multi-column applies -->
+          <div class="hidden md:inline-flex glass-toolbar-group" role="group" aria-label="שליטה בפריסת עמודות הכרטיסיות">
             <button
               type="button"
               id="grid-cols-dec-btn"
@@ -894,13 +919,13 @@
       </div>
 
       <!-- Search & Visibility Filter Bar -->
-      <div class="content-surface rounded-3xl p-3 mb-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        <div class="relative flex-1">
+      <div class="content-surface rounded-3xl p-2.5 sm:p-3 mb-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
+        <div class="relative flex-1 min-w-0">
           <input
             id="repo-search-input"
             type="text"
             oninput="handleRepoSearchInput()"
-            placeholder="חיפוש לפי שם מאגר, slug או כינוי ידידותי..."
+            placeholder="חיפוש לפי שם מאגר, slug או כינוי..."
             class="glass-input w-full rounded-full pr-4 pl-10 py-2.5 text-xs sm:text-sm"
           />
           <button
@@ -916,17 +941,17 @@
             </svg>
           </button>
         </div>
-        <div id="repo-filter-track" class="liquid-segment-bar flex items-center gap-1 self-start sm:self-auto">
+        <div id="repo-filter-track" class="liquid-segment-bar grid grid-cols-4 sm:flex items-center gap-0.5 sm:gap-1 w-full sm:w-auto">
           <div id="repo-filter-indicator"></div>
-          <button type="button" data-filter="all" onclick="setRepoFilter('all')" class="repo-filter-btn px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer">הכל</button>
-          <button type="button" data-filter="paired" onclick="setRepoFilter('paired')" class="repo-filter-btn px-3.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">זוגות App</button>
-          <button type="button" data-filter="public" onclick="setRepoFilter('public')" class="repo-filter-btn px-3.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">ציבורי</button>
-          <button type="button" data-filter="private" onclick="setRepoFilter('private')" class="repo-filter-btn px-3.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-white cursor-pointer">פרטי</button>
+          <button type="button" data-filter="all" onclick="setRepoFilter('all')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white text-center truncate cursor-pointer">הכל</button>
+          <button type="button" data-filter="paired" onclick="setRepoFilter('paired')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-white text-center truncate cursor-pointer">זוגות App</button>
+          <button type="button" data-filter="public" onclick="setRepoFilter('public')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-white text-center truncate cursor-pointer">ציבורי</button>
+          <button type="button" data-filter="private" onclick="setRepoFilter('private')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-white text-center truncate cursor-pointer">פרטי</button>
         </div>
       </div>
 
       <!-- Repositories Grid -->
-      <div id="repos-container" class="grid grid-cols-1 md:grid-cols-2 gap-4 transition-all duration-300">
+      <div id="repos-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 transition-all duration-300">
         <div class="col-span-full content-surface rounded-3xl p-10 text-center text-zinc-400 text-sm">
           טוען מאגרים מ-GitHub...
         </div>
@@ -1072,7 +1097,7 @@
           </div>
 
           <!-- 5 HEX Color Inputs -->
-          <div id="palette-stops-container" class="grid grid-cols-5 gap-2.5 pt-1"></div>
+          <div id="palette-stops-container" class="grid grid-cols-5 gap-1.5 sm:gap-2.5 pt-1"></div>
 
           <!-- iOS 27 Liquid Glass Optical Transparency Slider -->
           <div class="bg-black/40 border border-white/10 rounded-2xl p-4 space-y-2">
@@ -1186,8 +1211,8 @@
       </button>
 
       <!-- Divider + Sign Out -->
-      <div class="h-5 w-px bg-white/15 mx-1"></div>
-      <button type="button" onclick="signOutStudio()" title="התנתק ונעל סטודיו" class="p-2 rounded-full text-zinc-400 hover:text-rose-400 hover:bg-rose-500/15 transition-all cursor-pointer">
+      <div class="h-5 w-px bg-white/15 mx-0.5 sm:mx-1 shrink-0"></div>
+      <button type="button" onclick="signOutStudio()" title="התנתק ונעל סטודיו" class="p-2 rounded-full text-zinc-400 hover:text-rose-400 hover:bg-rose-500/15 transition-all shrink-0 cursor-pointer">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
         </svg>
@@ -1198,23 +1223,23 @@
   <!-- =========================================================
        CUSTOM GLASS MODALS (Zero browser alert/confirm)
        ========================================================= -->
-  <div id="glass-modal-backdrop" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
-    <div id="glass-modal-box" class="liquid-glass rounded-3xl max-w-lg w-full p-6 border border-white/15 shadow-2xl">
-      <div class="flex items-center justify-between mb-3">
-        <h3 id="modal-title" class="text-lg font-bold text-white">כותרת</h3>
-        <button type="button" onclick="closeModal()" class="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
+  <div id="glass-modal-backdrop" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-3 sm:p-4 pb-[max(12px,env(safe-area-inset-bottom))]">
+    <div id="glass-modal-box" class="liquid-glass rounded-3xl max-w-lg w-full max-h-[88dvh] overflow-y-auto p-5 sm:p-6 border border-white/15 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <h3 id="modal-title" class="text-base sm:text-lg font-bold text-white truncate">כותרת</h3>
+        <button type="button" onclick="closeModal()" class="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
       <div id="modal-body" class="text-sm text-zinc-300 space-y-4"></div>
-      <div id="modal-footer" class="mt-6 flex items-center justify-end gap-2.5"></div>
+      <div id="modal-footer" class="mt-5 sm:mt-6 flex items-center justify-end gap-2.5"></div>
     </div>
   </div>
 
   <!-- Toast Notification Pill -->
-  <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-[max(16px,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 w-max max-w-[92vw] flex flex-col items-center gap-2 pointer-events-none"></div>
 
   <!-- =========================================================
        APPLICATION ENGINE & 3D LIQUID SPHERE SHADER
@@ -1809,10 +1834,10 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
       const btnRect = activeBtn.getBoundingClientRect();
       if (!trackRect.width || !btnRect.width) return;
 
-      // Normalize against any scroll-collapse CSS scale transform on #floating-bottom-dock
+      // Normalize against any scroll-collapse CSS scale transform and horizontal scroll offset
       const scaleX = track.offsetWidth ? trackRect.width / track.offsetWidth : 1;
       const width = btnRect.width / scaleX;
-      const offsetX = (btnRect.left - trackRect.left) / scaleX;
+      const offsetX = ((btnRect.left - trackRect.left) / scaleX) + track.scrollLeft;
 
       if (instant) {
         indicator.style.transition = 'none';
@@ -1887,6 +1912,9 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
     window.addEventListener('pointerup', () => {
       isScrubbingDock = false;
     });
+    dockTrack.addEventListener('scroll', () => {
+      updateDockIndicator(true);
+    }, { passive: true });
     window.addEventListener('resize', () => {
       updateDockIndicator(true);
       updateRepoFilterIndicator(true);

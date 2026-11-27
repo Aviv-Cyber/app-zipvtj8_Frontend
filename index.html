@@ -2973,11 +2973,24 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
 
           blocks.push(`
             <div class="repo-pair-shell ${spanClass}">
-              <div class="flex items-center gap-2 px-3 pb-2.5 min-w-0">
-                <canvas width="36" height="36" class="pair-mini-sphere w-4 h-4 rounded-full shrink-0"></canvas>
-                ${pairAlias
-                  ? `<span class="text-sm font-bold text-white truncate">${escapeHtml(pairAlias)}</span><span class="text-xs font-mono text-zinc-400 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`
-                  : `<span class="text-sm font-mono font-semibold text-zinc-200 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`}
+              <div class="flex items-center justify-between gap-2 px-3 pb-2.5 min-w-0">
+                <div class="flex items-center gap-2 min-w-0">
+                  <canvas width="36" height="36" class="pair-mini-sphere w-4 h-4 rounded-full shrink-0"></canvas>
+                  ${pairAlias
+                    ? `<span class="text-sm font-bold text-white truncate">${escapeHtml(pairAlias)}</span><span class="text-xs font-mono text-zinc-400 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`
+                    : `<span class="text-sm font-mono font-semibold text-zinc-200 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`}
+                </div>
+                <button
+                  type="button"
+                  onclick="refreshRepoPair('${escapeAttr(baseSlug)}', this)"
+                  title="רענן זוג מאגרים זה בלבד"
+                  aria-label="רענן זוג מאגרים"
+                  class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center text-zinc-300 hover:text-white shrink-0 cursor-pointer"
+                >
+                  <svg class="w-3.5 h-3.5 transition-transform duration-500" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                </button>
               </div>
               <div class="${innerGridClass}">
                 ${renderSingleRepoCard(feRepo, true)}
@@ -2992,6 +3005,58 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
       }
 
       container.innerHTML = blocks.join('');
+    }
+
+    async function refreshRepoPair(baseSlug, btnEl = null) {
+      const owner = state.user?.login;
+      if (!owner || !baseSlug) return;
+
+      const feName = `${baseSlug}_Frontend`;
+      const beName = `${baseSlug}_Backend`;
+      const svgEl = btnEl?.querySelector('svg');
+      if (btnEl) btnEl.disabled = true;
+      if (svgEl) svgEl.classList.add('animate-spin');
+
+      try {
+        const [feData, beData] = await Promise.all([
+          ghFetch(`/repos/${owner}/${feName}`).catch(() => null),
+          ghFetch(`/repos/${owner}/${beName}`).catch(() => null)
+        ]);
+
+        if (feData) {
+          const idx = state.repos.findIndex(r => r.name === feName);
+          if (idx !== -1) state.repos[idx] = feData;
+          else state.repos.unshift(feData);
+
+          try {
+            const pagesInfo = await ghFetch(`/repos/${owner}/${feName}/pages`);
+            const liveUrl = pagesInfo.html_url || `https://${owner.toLowerCase()}.github.io/${feName}/`;
+            state.pagesStatuses[feName] = {
+              state: pagesInfo.status === 'built' ? 'LIVE' : 'DEPLOYING',
+              url: liveUrl
+            };
+          } catch (pagesErr) {
+            if (pagesErr.status === 404) {
+              state.pagesStatuses[feName] = { state: 'OFFLINE', url: null };
+            }
+          }
+        }
+
+        if (beData) {
+          const idx = state.repos.findIndex(r => r.name === beName);
+          if (idx !== -1) state.repos[idx] = beData;
+          else state.repos.unshift(beData);
+        }
+
+        renderRepositoriesList();
+        const label = state.config.repoAliases?.[baseSlug] || baseSlug;
+        showToast(`הזוג "${label}" רוענן בהצלחה`, 'success');
+      } catch (err) {
+        showToast(`שגיאה ברענון הזוג: ${err.message}`, 'error');
+      } finally {
+        if (svgEl) svgEl.classList.remove('animate-spin');
+        if (btnEl) btnEl.disabled = false;
+      }
     }
 
     async function openIndexHtmlEditor(repoName) {

@@ -4922,30 +4922,288 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       setSphereMode('ready');
     }
 
+    function arrayBufferToBase64(buf) {
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    async function encryptSaltedVault(plainText, password) {
+      const enc = new TextEncoder();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const keyMaterial = await crypto.subtle.importKey(
+        'raw',
+        enc.encode(password),
+        'PBKDF2',
+        false,
+        ['deriveKey']
+      );
+      const aesKey = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt']
+      );
+      const cipherBuf = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv },
+        aesKey,
+        enc.encode(plainText)
+      );
+      return {
+        salt: arrayBufferToBase64(salt),
+        iv: arrayBufferToBase64(iv),
+        cipher: arrayBufferToBase64(cipherBuf)
+      };
+    }
+
+    async function provisionPairDirectlyViaGitHub({ owner, slug, backendRepo, frontendRepo, backendTemplateRepo, frontendTemplateRepo, password, bar }) {
+      const workerBase = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+      const backendEndpoint = `${workerBase}/${owner}/${backendRepo}`;
+      const vaultObj = await encryptSaltedVault(backendEndpoint, password);
+      const vaultJson = JSON.stringify(vaultObj);
+
+      if (bar) bar.style.width = '45%';
+
+      // 1. Generate Private Backend Repository from Template
+      await ghFetch(`/repos/${owner}/${backendTemplateRepo}/generate`, {
+        method: 'POST',
+        body: JSON.stringify({
+          owner,
+          name: backendRepo,
+          description: `AutoGit Private Backend (${slug})`,
+          include_all_branches: false,
+          private: true
+        })
+      });
+
+      if (bar) bar.style.width = '64%';
+
+      // 2. Generate Public Frontend Repository from Template
+      await ghFetch(`/repos/${owner}/${frontendTemplateRepo}/generate`, {
+        method: 'POST',
+        body: JSON.stringify({
+          owner,
+          name: frontendRepo,
+          description: `AutoGit Public Frontend (${slug})`,
+          include_all_branches: false,
+          private: false
+        })
+      });
+
+      if (bar) bar.style.width = '80%';
+
+      // 3. Inject encrypted SALTED_VAULT into Frontend index.html (with retry while GitHub finalizes template clone)
+      let feIndexFile = null;
+      for (let attempt = 0; attempt < 6; attempt++) {
+        try {
+          feIndexFile = await ghFetch(`/repos/${owner}/${frontendRepo}/contents/index.html`);
+          if (feIndexFile?.content) break;
+        } catch (_) {}
+        await new Promise(r => setTimeout(r, 900));
+      }
+
+      if (feIndexFile?.content) {
+        const rawHtml = base64ToUtf8(feIndexFile.content);
+        const updatedHtml = rawHtml.replace(
+          /const\s+SALTED_VAULT\s*=\s*\{[\s\S]*?\};/,
+          `const SALTED_VAULT = ${vaultJson};`
+        );
+        if (updatedHtml !== rawHtml) {
+          await pushFileToRepo(
+            owner,
+            frontendRepo,
+            'index.html',
+            updatedHtml,
+            'Inject encrypted SALTED_VAULT endpoint',
+            feIndexFile.sha
+          );
+        }
+      }
+
+      // 4. Enable GitHub Pages on main branch
+      try {
+        await ghFetch(`/repos/${owner}/${frontendRepo}/pages`, {
+          method: 'POST',
+          body: JSON.stringify({ source: { branch: 'main', path: '/' } })
+        });
+      } catch (_) {}
+    }
+
+    function requestDiscreteFallbackApproval() {
+      return new Promise((resolve) => {
+        openModal({
+          title: 'אישור נתיב חלופי',
+          bodyHtml: `
+            <div class="space-y-2.5 text-xs text-zinc-300 leading-relaxed">
+              <p>הערוץ הראשי אינו זמין כרגע. האם להמשיך דרך נתיב חלופי להשלמת הפעולה?</p>
+            </div>
+          `,
+          footerHtml: `
+            <button type="button" id="fallback-reject-btn" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">דחה</button>
+            <button type="button" id="fallback-approve-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">אשר והמשך</button>
+          `
+        });
+
+        const cleanupAndResolve = (approved) => {
+          closeModal();
+          resolve(approved);
+        };
+
+        const approveBtn = document.getElementById('fallback-approve-btn');
+        const rejectBtn = document.getElementById('fallback-reject-btn');
+        if (approveBtn) approveBtn.onclick = () => cleanupAndResolve(true);
+        if (rejectBtn) rejectBtn.onclick = () => cleanupAndResolve(false);
+      });
+    }
+
     async function provisionFullStackApp(password) {
       if (!state.user) return;
       setSphereMode('building');
       const bar = document.getElementById('building-progress-bar');
-      if (bar) bar.style.width = '28%';
+      if (bar) bar.style.width = '24%';
+
       try {
-        const owner = state.user.login;
-        const slug = `app-${Math.random().toString(36).slice(2, 9)}`;
+        let owner = state.user?.login || '';
+        if (!owner) {
+          const freshUser = await ghFetch('/user');
+          state.user = freshUser;
+          owner = freshUser?.login || '';
+        }
+        if (!owner) throw new Error('לא זוהה שם משתמש GitHub מחובר');
+
+        const beInputVal = document.getElementById('setting-backend-template')?.value.trim();
+        const feInputVal = document.getElementById('setting-frontend-template')?.value.trim();
+        const backendTemplateRepo = beInputVal || state.config.backendTemplateRepo || '_Template_Backend';
+        const frontendTemplateRepo = feInputVal || state.config.frontendTemplateRepo || '_Template_Frontend';
+
+        const slugBytes = new Uint8Array(9);
+        crypto.getRandomValues(slugBytes);
+        let slugBin = '';
+        for (let i = 0; i < slugBytes.length; i++) slugBin += String.fromCharCode(slugBytes[i]);
+        const slug = btoa(slugBin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, 11);
         const backendRepo = `${slug}_Backend`;
         const frontendRepo = `${slug}_Frontend`;
-        if (bar) bar.style.width = '58%';
+        if (bar) bar.style.width = '36%';
 
-        await workerFetch('/gh-provision-template', {
-          method: 'POST',
-          body: JSON.stringify({
+        let workerSucceeded = false;
+        try {
+          // 1. Pre-create empty Backend (private) & Frontend (public) repositories
+          // because Worker's cloneTemplateTreeAtomic writes git/trees into existing target repos
+          await ghFetch('/user/repos', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: backendRepo,
+              description: `AutoGit Private Backend (${slug})`,
+              private: true,
+              auto_init: true
+            })
+          });
+
+          await ghFetch('/user/repos', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: frontendRepo,
+              description: `AutoGit Public Frontend (${slug})`,
+              private: false,
+              auto_init: true
+            })
+          });
+
+          if (bar) bar.style.width = '54%';
+
+          // 2. Call Worker with exact `name` (Worker checks `payload.name || payload.repoName`)
+          await workerFetch('/gh-provision-template', {
+            method: 'POST',
+            body: JSON.stringify({
+              owner,
+              name: backendRepo,
+              repoName: backendRepo,
+              templateRepo: backendTemplateRepo,
+              private: true,
+              password
+            })
+          });
+
+          if (bar) bar.style.width = '72%';
+
+          await workerFetch('/gh-provision-template', {
+            method: 'POST',
+            body: JSON.stringify({
+              owner,
+              name: frontendRepo,
+              repoName: frontendRepo,
+              templateRepo: frontendTemplateRepo,
+              private: false,
+              password
+            })
+          });
+
+          if (bar) bar.style.width = '86%';
+
+          // 3. Encrypt SALTED_VAULT & inject into Frontend index.html + enable GitHub Pages
+          const workerBase = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+          const backendEndpoint = `${workerBase}/${owner}/${backendRepo}`;
+          const vaultObj = await encryptSaltedVault(backendEndpoint, password);
+          const vaultJson = JSON.stringify(vaultObj);
+
+          const feIndexFile = await ghFetch(`/repos/${owner}/${frontendRepo}/contents/index.html`);
+          if (feIndexFile?.content) {
+            const rawHtml = base64ToUtf8(feIndexFile.content);
+            const updatedHtml = rawHtml.replace(
+              /const\s+SALTED_VAULT\s*=\s*\{[\s\S]*?\};/,
+              `const SALTED_VAULT = ${vaultJson};`
+            );
+            if (updatedHtml !== rawHtml) {
+              await pushFileToRepo(
+                owner,
+                frontendRepo,
+                'index.html',
+                updatedHtml,
+                'Inject encrypted SALTED_VAULT endpoint',
+                feIndexFile.sha
+              );
+            }
+          }
+
+          try {
+            await ghFetch(`/repos/${owner}/${frontendRepo}/pages`, {
+              method: 'POST',
+              body: JSON.stringify({ source: { branch: 'main', path: '/' } })
+            });
+          } catch (_) {}
+
+          workerSucceeded = true;
+        } catch (workerErr) {
+          addLog({
+            level: 'info',
+            source: 'PROVISION_FALLBACK',
+            action: 'Primary channel unavailable — awaiting user confirmation',
+            details: workerErr.message
+          });
+        }
+
+        if (!workerSucceeded) {
+          const approved = await requestDiscreteFallbackApproval();
+          if (!approved) {
+            setSphereMode('ready');
+            showToast('הפעולה בוטלה', 'info');
+            return;
+          }
+
+          await provisionPairDirectlyViaGitHub({
             owner,
             slug,
             backendRepo,
             frontendRepo,
-            backendTemplateRepo: state.config.backendTemplateRepo || '_Template_Backend',
-            frontendTemplateRepo: state.config.frontendTemplateRepo || '_Template_Frontend',
-            password
-          })
-        });
+            backendTemplateRepo,
+            frontendTemplateRepo,
+            password,
+            bar
+          });
+        }
 
         if (bar) bar.style.width = '100%';
         setSphereMode('success');
@@ -5657,9 +5915,20 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
         document.getElementById('modal-body').innerHTML = `
           <div class="space-y-3">
-            <div class="flex items-center justify-between text-xs text-zinc-400">
-              <span class="font-mono text-sky-300" dir="ltr">${escapeHtml(owner)}/${escapeHtml(repoName)}/${escapeHtml(filePath)}</span>
-              <span class="font-mono text-[11px]" dir="ltr">SHA: ${escapeHtml((fileSha || '').slice(0, 7))}</span>
+            <div class="flex items-center justify-between gap-2 text-xs text-zinc-400">
+              <span class="font-mono text-sky-300 truncate" dir="ltr">${escapeHtml(owner)}/${escapeHtml(repoName)}/${escapeHtml(filePath)}</span>
+              <div class="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  id="scroll-code-top-btn"
+                  title="גלילה לתחילת הקוד"
+                  class="glass-btn px-3 py-1 min-h-0 rounded-full text-[11px] font-medium text-sky-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                >
+                  <span>תחילת הקוד</span>
+                  <span>↑</span>
+                </button>
+                <span class="font-mono text-[11px]" dir="ltr">SHA: ${escapeHtml((fileSha || '').slice(0, 7))}</span>
+              </div>
             </div>
             <textarea
               id="repo-code-editor-textarea"
@@ -5674,6 +5943,14 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           <button type="button" id="save-repo-code-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור ודחוף ל-GitHub</button>
         `;
 
+        document.getElementById('scroll-code-top-btn').onclick = () => {
+          const ta = document.getElementById('repo-code-editor-textarea');
+          if (!ta) return;
+          ta.focus();
+          ta.setSelectionRange(0, 0);
+          ta.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
         document.getElementById('save-repo-code-btn').onclick = async () => {
           const btn = document.getElementById('save-repo-code-btn');
           const updatedCode = document.getElementById('repo-code-editor-textarea')?.value || '';
@@ -5682,6 +5959,15 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
             await pushFileToRepo(owner, repoName, filePath, updatedCode, `Update ${filePath} via AutoGit Studio`, fileSha);
             showToast(`הקובץ ${filePath} נשמר בהצלחה`, 'success');
             closeModal();
+
+            if (filePath.toLowerCase() === 'index.html') {
+              const pairSlug = getBaseSlug(repoName);
+              if (pairSlug) {
+                refreshPairDeployStatus(pairSlug);
+              } else {
+                loadRepositories(false);
+              }
+            }
           } catch (err) {
             showToast(`שגיאה בשמירת הקובץ: ${err.message}`, 'error');
             if (btn) btn.disabled = false;

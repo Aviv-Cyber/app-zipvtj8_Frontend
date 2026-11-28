@@ -4839,19 +4839,44 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
     async function workerFetch(endpoint, options = {}) {
       const base = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-      const url = `${base}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
+      const cleanEndpoint = endpoint.startsWith('/') ? endpoint : '/' + endpoint;
+      const url = `${base}${cleanEndpoint}`;
       const start = performance.now();
+      const timeoutMs = Number(options.timeoutMs) || 12000;
+      const retries = Number.isFinite(Number(options.retries)) ? Number(options.retries) : 1;
 
       const reqHeaders = { ...(options.headers || {}) };
       if (options.body && !reqHeaders['Content-Type']) {
         reqHeaders['Content-Type'] = 'application/json';
       }
 
-      const res = await fetchWithMobileRetry(url, {
-        cache: 'no-store',
-        ...options,
-        headers: reqHeaders
-      }, 2, 16000);
+      const fetchOpts = { ...options };
+      delete fetchOpts.timeoutMs;
+      delete fetchOpts.retries;
+
+      let res = null;
+      let usedFallbackProxy = false;
+
+      try {
+        res = await fetchWithMobileRetry(url, {
+          cache: 'no-store',
+          ...fetchOpts,
+          headers: reqHeaders
+        }, retries, timeoutMs);
+      } catch (primaryErr) {
+        // Fallback for Israeli cellular ISPs (5G/4G IPv6 CGNAT) that block or stall *.workers.dev
+        if (!fetchOpts.method || fetchOpts.method.toUpperCase() === 'GET') {
+          try {
+            const proxyUrl = `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`;
+            res = await fetchWithMobileRetry(proxyUrl, { cache: 'no-store' }, 0, 6500);
+            usedFallbackProxy = true;
+          } catch (_) {
+            throw new Error('רשת הסלולר חוסמת או מעכבת גישה ל-workers.dev (נסה Custom Domain ב-Cloudflare)');
+          }
+        } else {
+          throw new Error('רשת הסלולר חוסמת או מעכבת גישה ל-workers.dev (נסה Custom Domain ב-Cloudflare)');
+        }
+      }
 
       const durationMs = Math.round(performance.now() - start);
       const cfRay = res.headers.get('cf-ray') || null;
@@ -4865,16 +4890,19 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
       addLog({
         level: res.ok ? 'info' : 'error',
-        source: 'CF_WORKER',
-        action: `${options.method || 'GET'} ${endpoint}`,
+        source: usedFallbackProxy ? 'CF_WORKER_RELAY' : 'CF_WORKER',
+        action: `${fetchOpts.method || 'GET'} ${cleanEndpoint}`,
         status: res.status,
         durationMs,
         cfRay: cfRay || data?.cfRay || null,
-        details: res.ok ? '' : (data?.error || data?.message || text.slice(0, 180))
+        details: res.ok ? (usedFallbackProxy ? 'Cellular ISP bypass via relay' : '') : (data?.error || data?.message || text.slice(0, 180))
       });
 
       if (!res.ok) {
         throw new Error(data?.error || data?.message || `Worker HTTP ${res.status}`);
+      }
+      if (data && typeof data === 'object' && usedFallbackProxy) {
+        data._viaRelay = true;
       }
       return data;
     }
@@ -5170,66 +5198,92 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         state.config.workerUrl = workerInput.value.trim();
       }
 
-      if (wRes) wRes.textContent = 'בודק...';
-      try {
-        const ping = await workerFetch('/ping');
-        if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-        if (wRes) {
-          wRes.textContent = `OK (${ping?.status || 'online'})`;
-          wRes.className = 'font-mono text-emerald-300';
-        }
-      } catch (err) {
-        if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
-        if (wRes) {
-          wRes.textContent = err.message;
-          wRes.className = 'font-mono text-rose-300';
-        }
-      }
+      if (wRes) { wRes.textContent = 'בודק...'; wRes.className = 'font-mono text-zinc-300'; }
+      if (ghRes) { ghRes.textContent = 'בודק...'; ghRes.className = 'font-mono text-zinc-300'; }
+      if (beRes) { beRes.textContent = 'בודק...'; beRes.className = 'font-mono text-zinc-300'; }
+      if (feRes) { feRes.textContent = 'בודק...'; feRes.className = 'font-mono text-zinc-300'; }
 
-      if (!state.user) return;
-      const owner = state.user.login;
-
-      try {
-        const inst = await workerFetch(`/gh-app-status/${owner}`);
-        if (ghRes) {
-          ghRes.textContent = inst?.installed ? `מותקן (ID: ${inst.installationId || 'OK'})` : 'לא מותקן';
-          ghRes.className = `font-mono ${inst?.installed ? 'text-emerald-300' : 'text-amber-300'}`;
-        }
-      } catch (err) {
-        if (ghRes) {
-          ghRes.textContent = err.message;
-          ghRes.className = 'font-mono text-rose-300';
-        }
-      }
-
+      const owner = state.user?.login || '';
       const beRepo = state.config.backendTemplateRepo || '_Template_Backend';
       const feRepo = state.config.frontendTemplateRepo || '_Template_Frontend';
 
-      try {
-        const beInfo = await ghFetch(`/repos/${owner}/${beRepo}`);
-        if (beRes) {
-          beRes.textContent = `זמין (${beInfo.default_branch || 'main'})`;
-          beRes.className = 'font-mono text-emerald-300';
+      const workerCheck = (async () => {
+        try {
+          const ping = await workerFetch('/ping', { timeoutMs: 4500, retries: 0 });
+          if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+          if (wRes) {
+            wRes.textContent = ping?._viaRelay
+              ? `OK (${ping?.status || 'online'} • Cellular Relay)`
+              : `OK (${ping?.status || 'online'})`;
+            wRes.className = 'font-mono text-emerald-300';
+          }
+        } catch (err) {
+          if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
+          if (wRes) {
+            wRes.textContent = err.message;
+            wRes.className = 'font-mono text-rose-300 text-[11px]';
+          }
         }
-      } catch (_) {
-        if (beRes) {
-          beRes.textContent = 'לא נמצא';
-          beRes.className = 'font-mono text-rose-300';
-        }
-      }
+      })();
 
-      try {
-        const feInfo = await ghFetch(`/repos/${owner}/${feRepo}`);
-        if (feRes) {
-          feRes.textContent = `זמין (${feInfo.default_branch || 'main'})`;
-          feRes.className = 'font-mono text-emerald-300';
+      const ghAppCheck = (async () => {
+        if (!owner) {
+          if (ghRes) ghRes.textContent = 'לא מחובר';
+          return;
         }
-      } catch (_) {
-        if (feRes) {
-          feRes.textContent = 'לא נמצא';
-          feRes.className = 'font-mono text-rose-300';
+        try {
+          const inst = await workerFetch(`/gh-app-status/${owner}`, { timeoutMs: 4500, retries: 0 });
+          if (ghRes) {
+            ghRes.textContent = inst?.installed ? `מותקן (ID: ${inst.installationId || 'OK'})` : 'לא מותקן';
+            ghRes.className = `font-mono ${inst?.installed ? 'text-emerald-300' : 'text-amber-300'}`;
+          }
+        } catch (err) {
+          if (ghRes) {
+            ghRes.textContent = err.message;
+            ghRes.className = 'font-mono text-rose-300 text-[11px]';
+          }
         }
-      }
+      })();
+
+      const beTemplateCheck = (async () => {
+        if (!owner) {
+          if (beRes) beRes.textContent = '—';
+          return;
+        }
+        try {
+          const beInfo = await ghFetch(`/repos/${owner}/${beRepo}`);
+          if (beRes) {
+            beRes.textContent = `זמין (${beInfo.default_branch || 'main'})`;
+            beRes.className = 'font-mono text-emerald-300';
+          }
+        } catch (_) {
+          if (beRes) {
+            beRes.textContent = 'לא נמצא';
+            beRes.className = 'font-mono text-rose-300';
+          }
+        }
+      })();
+
+      const feTemplateCheck = (async () => {
+        if (!owner) {
+          if (feRes) feRes.textContent = '—';
+          return;
+        }
+        try {
+          const feInfo = await ghFetch(`/repos/${owner}/${feRepo}`);
+          if (feRes) {
+            feRes.textContent = `זמין (${feInfo.default_branch || 'main'})`;
+            feRes.className = 'font-mono text-emerald-300';
+          }
+        } catch (_) {
+          if (feRes) {
+            feRes.textContent = 'לא נמצא';
+            feRes.className = 'font-mono text-rose-300';
+          }
+        }
+      })();
+
+      await Promise.allSettled([workerCheck, ghAppCheck, beTemplateCheck, feTemplateCheck]);
     }
 
     document.getElementById('pat-pill-form')?.addEventListener('submit', (e) => {

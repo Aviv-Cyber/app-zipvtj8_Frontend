@@ -851,7 +851,7 @@
     .tab-view {
       display: none;
       --slide-dir: 0px;
-      animation: tabFadeIn 0.15s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+      animation: tabFadeIn 0.165s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
     }
 
     .tab-view.active {
@@ -861,10 +861,12 @@
     @keyframes tabFadeIn {
       from {
         opacity: 0;
-        transform: translateX(var(--slide-dir, 0px));
+        filter: blur(4px);
+        transform: translateX(calc(var(--slide-dir, 0px) * 0.4));
       }
       to {
         opacity: 1;
+        filter: blur(0px);
         transform: translateX(0);
       }
     }

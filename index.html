@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050507" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AutoGit — סטודיו אוטומציה Full-Stack ללא שרת</title>
+  <title>AutoGit</title>
   <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
   <link id="dynamic-manifest" rel="manifest" href="" />
@@ -201,14 +201,6 @@
         0 0 0 1px rgba(186, 230, 253, 0.24),
         inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
         inset 0 0 28px rgba(56, 189, 248, 0.11);
-    }
-
-    .repo-pair-shell:hover {
-      border-color: rgba(186, 230, 253, 0.42);
-      box-shadow:
-        0 0 32px -8px rgba(125, 211, 252, 0.36),
-        inset 0 1px 0 rgba(255, 255, 255, 0.24),
-        inset 0 0 22px rgba(125, 211, 252, 0.05);
     }
 
     .liquid-glass {
@@ -994,6 +986,30 @@
       0%, 100% { background-position: 0% 50%; }
       50% { background-position: 100% 50%; }
     }
+
+    @keyframes skeletonShimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .skeleton-shimmer {
+      position: relative;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.055);
+    }
+
+    .skeleton-shimmer::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.09) 50%,
+        transparent 100%
+      );
+      animation: skeletonShimmer 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
@@ -1170,150 +1186,209 @@
           טוען מאגרים מ-GitHub...
         </div>
       </div>
+
+      <!-- Lazy Loading Modern Skeleton Loader Sentinel -->
+      <div id="repos-lazy-sentinel" class="hidden pt-5 sm:pt-6" aria-hidden="true">
+        <div class="repo-pair-shell opacity-80">
+          <div class="flex items-center justify-between gap-3 px-3.5 pb-3.5">
+            <div class="flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-full skeleton-shimmer"></div>
+              <div class="w-28 h-3.5 rounded-full skeleton-shimmer"></div>
+            </div>
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-full skeleton-shimmer"></div>
+              <div class="w-7 h-7 rounded-full skeleton-shimmer"></div>
+              <div class="w-7 h-7 rounded-full skeleton-shimmer"></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="content-surface rounded-[20px] p-5 space-y-4">
+              <div class="flex items-center gap-2">
+                <div class="w-14 h-4 rounded-full skeleton-shimmer"></div>
+                <div class="w-24 h-4 rounded-full skeleton-shimmer"></div>
+                <div class="w-12 h-4 rounded-full skeleton-shimmer"></div>
+              </div>
+              <div class="space-y-2">
+                <div class="w-2/3 h-4 rounded-full skeleton-shimmer"></div>
+                <div class="w-1/2 h-3 rounded-full skeleton-shimmer"></div>
+              </div>
+              <div class="flex items-center justify-between pt-3.5 border-t border-white/10">
+                <div class="w-32 h-8 rounded-full skeleton-shimmer"></div>
+                <div class="w-9 h-9 rounded-full skeleton-shimmer"></div>
+              </div>
+            </div>
+            <div class="content-surface rounded-[20px] p-5 space-y-4">
+              <div class="flex items-center gap-2">
+                <div class="w-14 h-4 rounded-full skeleton-shimmer"></div>
+                <div class="w-24 h-4 rounded-full skeleton-shimmer"></div>
+              </div>
+              <div class="space-y-2">
+                <div class="w-3/5 h-4 rounded-full skeleton-shimmer"></div>
+                <div class="w-2/5 h-3 rounded-full skeleton-shimmer"></div>
+              </div>
+              <div class="flex items-center justify-between pt-3.5 border-t border-white/10">
+                <div class="w-24 h-8 rounded-full skeleton-shimmer"></div>
+                <div class="w-9 h-9 rounded-full skeleton-shimmer"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- =========================================================
-         TAB 3: DIAGNOSTICS & LOGS (tab-logs)
+         TAB 3: TELEMETRY & LOGS (tab-logs)
          ========================================================= -->
     <section id="tab-logs" class="tab-view pt-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h2 class="text-xl sm:text-2xl font-bold text-white">דיאגנוסטיקה ולוגים מובנים</h2>
-          <p class="text-xs sm:text-sm text-zinc-400">מעקב בזמן אמת אחר קריאות GitHub API, מגבלות קצב (Rate Limit), מזהי Cloudflare Ray וזמני תגובה</p>
+          <h2 class="text-xl sm:text-2xl font-bold text-white">לוגים וטלמטריית מערכת</h2>
+          <p class="text-xs sm:text-sm text-zinc-400">מעקב חי אחר קריאות GitHub API, בקשות Cloudflare Worker ופעולות הצפנה</p>
         </div>
         <div class="glass-toolbar-group">
           <button type="button" onclick="exportLogsJson()" class="px-4 py-2 rounded-full text-xs font-medium text-sky-300 hover:bg-white/10 transition-all cursor-pointer">
-            ייצוא JSON מלא
+            ייצוא JSON
           </button>
-          <button type="button" onclick="clearLogs()" class="px-4 py-2 rounded-full text-xs font-medium text-zinc-300 hover:bg-white/10 transition-all cursor-pointer">
+          <button type="button" onclick="clearLogs()" class="px-4 py-2 rounded-full text-xs font-medium text-rose-300 hover:bg-rose-500/15 transition-all cursor-pointer">
             נקה לוגים
           </button>
         </div>
       </div>
 
-      <!-- Telemetry Summary Cards -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+      <!-- Telemetry KPI Strip -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
         <div class="content-surface rounded-2xl p-4">
-          <span class="text-[11px] text-zinc-400 block mb-1">סה״כ פעולות</span>
-          <span id="stat-total-logs" class="text-xl font-bold font-mono text-white">0</span>
+          <div class="text-[11px] text-zinc-400">סה"כ אירועים</div>
+          <div id="stat-total-logs" class="text-xl font-bold font-mono text-white mt-1" dir="ltr">0</div>
         </div>
         <div class="content-surface rounded-2xl p-4">
-          <span class="text-[11px] text-zinc-400 block mb-1">GitHub Rate Limit</span>
-          <span id="stat-rate-limit" class="text-xl font-bold font-mono text-emerald-300" dir="ltr">—</span>
+          <div class="text-[11px] text-zinc-400">GitHub Rate Limit</div>
+          <div id="stat-rate-limit" class="text-xl font-bold font-mono text-emerald-300 mt-1" dir="ltr">—</div>
         </div>
         <div class="content-surface rounded-2xl p-4">
-          <span class="text-[11px] text-zinc-400 block mb-1">Cloudflare Ray אחרון</span>
-          <span id="stat-cf-ray" class="text-sm font-bold font-mono text-sky-300 truncate block" dir="ltr">—</span>
+          <div class="text-[11px] text-zinc-400">Cloudflare Ray</div>
+          <div id="stat-cf-ray" class="text-sm sm:text-base font-bold font-mono text-sky-300 truncate mt-1.5" dir="ltr">—</div>
         </div>
         <div class="content-surface rounded-2xl p-4">
-          <span class="text-[11px] text-zinc-400 block mb-1">שגיאות</span>
-          <span id="stat-error-count" class="text-xl font-bold font-mono text-rose-400">0</span>
+          <div class="text-[11px] text-zinc-400">שגיאות</div>
+          <div id="stat-error-count" class="text-xl font-bold font-mono text-rose-400 mt-1" dir="ltr">0</div>
         </div>
       </div>
 
-      <!-- Logs Stream -->
-      <div id="logs-list" class="content-surface rounded-3xl p-4 space-y-2.5 max-h-[58vh] overflow-y-auto font-mono text-xs">
-        <div class="text-center text-zinc-500 py-8">אין רשומות לוג עדיין.</div>
+      <div id="logs-list" class="content-surface rounded-3xl p-4 sm:p-5 space-y-2.5 max-h-[62dvh] overflow-y-auto">
+        <div class="text-center text-zinc-500 py-8 text-xs">אין רשומות לוג עדיין.</div>
+      </div>
+
+      <!-- Lazy Loading Modern Skeleton Loader Sentinel for Logs -->
+      <div id="logs-lazy-sentinel" class="hidden pt-3 space-y-2.5" aria-hidden="true">
+        <div class="rounded-2xl border border-white/10 bg-white/[0.02] p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="w-44 h-3 rounded-full skeleton-shimmer"></div>
+            <div class="w-24 h-3 rounded-full skeleton-shimmer"></div>
+          </div>
+          <div class="w-3/4 h-2.5 rounded-full skeleton-shimmer"></div>
+        </div>
+        <div class="rounded-2xl border border-white/10 bg-white/[0.02] p-3 space-y-2 opacity-75">
+          <div class="flex items-center justify-between gap-2">
+            <div class="w-36 h-3 rounded-full skeleton-shimmer"></div>
+            <div class="w-20 h-3 rounded-full skeleton-shimmer"></div>
+          </div>
+          <div class="w-1/2 h-2.5 rounded-full skeleton-shimmer"></div>
+        </div>
       </div>
     </section>
 
     <!-- =========================================================
-         TAB 4: INFRASTRUCTURE SETTINGS (tab-settings)
+         TAB 4: SETTINGS & HEALTH DIAGNOSTICS (tab-settings)
          ========================================================= -->
     <section id="tab-settings" class="tab-view pt-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
-          <h2 class="text-xl sm:text-2xl font-bold text-white">הגדרות תשתית ועיצוב ספירה</h2>
-          <p class="text-xs sm:text-sm text-zinc-400">הגדרות מסונכרנות אוטומטית אל <code class="text-sky-300 font-mono" dir="ltr">app-zipvtj8_Backend/.studio-config.json</code></p>
+          <h2 class="text-xl sm:text-2xl font-bold text-white">הגדרות מערכת ואינטגרציות</h2>
+          <p class="text-xs sm:text-sm text-zinc-400">סנכרון הגדרות מול <code class="text-sky-300 font-mono" dir="ltr">.studio-config.json</code>, בדיקת Worker ועיצוב הכדור</p>
         </div>
-        <button type="button" onclick="saveStudioConfig(true)" id="save-settings-btn" class="liquid-btn-primary px-5 py-2.5 rounded-full font-semibold text-xs cursor-pointer">
-          שמור וסנכרן לענן
-        </button>
+        <div class="flex items-center gap-2.5">
+          <button type="button" onclick="checkWorkerAndAppHealth()" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-sky-300 cursor-pointer">
+            בדוק תקינות חיבור
+          </button>
+          <button type="button" onclick="saveStudioConfig(true)" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">
+            שמור הגדרות
+          </button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <!-- Connection & Templates Card -->
-        <div class="content-surface rounded-3xl p-6 space-y-4">
-          <h3 class="font-bold text-white text-base mb-2">חיבורי שרת ותבניות GitHub</h3>
-
-          <div>
-            <label class="block text-xs text-zinc-400 mb-1.5">כתובת Cloudflare Worker Proxy</label>
-            <div class="flex gap-2">
-              <input id="setting-worker-url" type="url" dir="ltr" class="glass-input flex-1 rounded-xl px-3.5 py-2 text-xs font-mono" placeholder="https://spring-poetry-11f4.avivyl1234.workers.dev" />
-              <button type="button" onclick="checkWorkerAndAppHealth()" class="glass-btn px-3.5 py-2 rounded-xl text-xs font-medium text-sky-300 shrink-0 cursor-pointer">
-                בדיקת תקינות
-              </button>
-            </div>
+        <!-- Worker & Templates Configuration -->
+        <div class="content-surface rounded-3xl p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base text-white">חיבורי תשתית ותבניות</h3>
+            <span id="worker-status-dot" class="w-2.5 h-2.5 rounded-full bg-zinc-500" title="סטטוס Cloudflare Worker"></span>
           </div>
 
-          <div id="health-status-box" class="bg-black/40 border border-white/10 rounded-2xl p-3.5 text-xs space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-zinc-400">Worker Ping:</span>
-              <span id="health-worker-result" class="font-mono text-zinc-300" dir="ltr">ממתין לבדיקה</span>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-zinc-400">התקנת GitHub App:</span>
-              <span id="health-ghapp-result" class="font-mono text-zinc-300" dir="ltr">ממתין לבדיקה</span>
-            </div>
+          <div class="space-y-1.5">
+            <label for="setting-worker-url" class="block text-xs text-zinc-400">כתובת Cloudflare Worker Proxy</label>
+            <input id="setting-worker-url" type="url" dir="ltr" class="glass-input w-full rounded-2xl px-4 py-2.5 text-xs font-mono" />
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs text-zinc-400 mb-1.5">תבנית Backend (פרטי)</label>
-              <input id="setting-backend-template" type="text" dir="ltr" class="glass-input w-full rounded-xl px-3.5 py-2 text-xs font-mono" value="_Template_Backend" />
+            <div class="space-y-1.5">
+              <label for="setting-backend-template" class="block text-xs text-zinc-400">מאגר תבנית Backend</label>
+              <input id="setting-backend-template" type="text" dir="ltr" class="glass-input w-full rounded-2xl px-4 py-2.5 text-xs font-mono" />
             </div>
-            <div>
-              <label class="block text-xs text-zinc-400 mb-1.5">תבנית Frontend (ציבורי)</label>
-              <input id="setting-frontend-template" type="text" dir="ltr" class="glass-input w-full rounded-xl px-3.5 py-2 text-xs font-mono" value="_Template_Frontend" />
-            </div>
-          </div>
-
-          <div id="template-status-box" class="bg-black/40 border border-white/10 rounded-2xl p-3.5 text-xs space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="text-zinc-400">תבנית Backend ב-GitHub:</span>
-              <span id="status-be-template" class="font-mono text-zinc-300" dir="ltr">ממתין לבדיקה</span>
-            </div>
-            <div class="flex items-center justify-between">
-              <span class="text-zinc-400">תבנית Frontend ב-GitHub:</span>
-              <span id="status-fe-template" class="font-mono text-zinc-300" dir="ltr">ממתין לבדיקה</span>
+            <div class="space-y-1.5">
+              <label for="setting-frontend-template" class="block text-xs text-zinc-400">מאגר תבנית Frontend</label>
+              <input id="setting-frontend-template" type="text" dir="ltr" class="glass-input w-full rounded-2xl px-4 py-2.5 text-xs font-mono" />
             </div>
           </div>
 
-          <div class="pt-2 border-t border-white/10">
-            <label class="block text-xs text-zinc-400 mb-1.5">GitHub Personal Access Token (מקומי בדפדפן בלבד)</label>
-            <div class="flex gap-2">
-              <input id="setting-pat-input" type="password" dir="ltr" class="glass-input flex-1 rounded-xl px-3.5 py-2 text-xs font-mono" placeholder="ghp_..." />
-              <button type="button" onclick="updatePatFromSettings()" class="glass-btn px-3.5 py-2 rounded-xl text-xs font-medium text-white shrink-0 cursor-pointer">
+          <!-- Diagnostics Readout -->
+          <div class="bg-black/45 border border-white/10 rounded-2xl p-4 space-y-2 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-zinc-400">Cloudflare Worker:</span>
+              <span id="health-worker-result" class="font-mono text-zinc-300" dir="ltr">ממתין לבדיקה...</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-zinc-400">GitHub App Installation:</span>
+              <span id="health-ghapp-result" class="font-mono text-zinc-300" dir="ltr">ממתין לבדיקה...</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-zinc-400">תבנית Backend:</span>
+              <span id="status-be-template" class="font-mono text-zinc-300" dir="ltr">—</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-zinc-400">תבנית Frontend:</span>
+              <span id="status-fe-template" class="font-mono text-zinc-300" dir="ltr">—</span>
+            </div>
+          </div>
+
+          <!-- Personal Access Token Update -->
+          <div class="pt-2 border-t border-white/10 space-y-2">
+            <label for="setting-pat-input" class="block text-xs text-zinc-400">עדכון GitHub Personal Access Token</label>
+            <div class="flex items-center gap-2">
+              <input id="setting-pat-input" type="password" dir="ltr" placeholder="ghp_..." class="glass-input flex-1 rounded-full px-4 py-2 text-xs font-mono" />
+              <button type="button" onclick="updatePatFromSettings()" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-white shrink-0 cursor-pointer">
                 עדכן טוקן
               </button>
             </div>
           </div>
         </div>
 
-        <!-- 5-Stop Liquid Sphere Palette Customizer -->
-        <div class="content-surface rounded-3xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
+        <!-- Liquid Glass & Sphere Palette Customizer -->
+        <div class="content-surface rounded-3xl p-5 sm:p-6 space-y-5">
+          <div class="flex items-center justify-between gap-3">
             <div>
-              <h3 class="font-bold text-white text-base">פלטת צבעי הספירה (5-Stop Fibonacci)</h3>
-              <p class="text-xs text-zinc-400">התאמה חיה של 5 צבעי הנוזל במצב מוכן (Ready)</p>
+              <h3 class="font-bold text-base text-white">עיצוב Liquid Glass והכדור</h3>
+              <p class="text-xs text-zinc-400 mt-0.5">התאמת שקיפות הזכוכית ופלטת הצבעים של מצב מוכן</p>
             </div>
-            <button type="button" onclick="resetPaletteToDefault()" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-300 cursor-pointer">
-              איפוס ברירת מחדל
-            </button>
+            <div class="w-14 h-14 rounded-2xl liquid-glass flex items-center justify-center shrink-0">
+              <canvas id="settingsPreviewSphere" width="84" height="84" class="w-11 h-11 rounded-full"></canvas>
+            </div>
           </div>
 
-          <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="applyPresetPalette('obsidian')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-200 cursor-pointer">טיטניום כהה</button>
-            <button type="button" onclick="applyPresetPalette('silver')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-200 cursor-pointer">כסף קפוא</button>
-            <button type="button" onclick="applyPresetPalette('arctic')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-sky-200 cursor-pointer">קרח ארקטי</button>
-            <button type="button" onclick="applyPresetPalette('graphite')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-300 cursor-pointer">גרפיט מט</button>
-          </div>
-
-          <div id="palette-stops-container" class="grid grid-cols-5 gap-1.5 sm:gap-2.5 pt-1"></div>
-
-          <div class="bg-black/40 border border-white/10 rounded-2xl p-4 space-y-2">
+          <!-- Glass Transparency Slider -->
+          <div class="space-y-2">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-semibold text-white">שקיפות אופטית (Liquid Glass Lensing)</span>
+              <span class="text-zinc-300">רמת אטימות / חלביות זכוכית</span>
               <span id="glass-transparency-label" class="font-mono text-sky-300" dir="ltr">42%</span>
             </div>
             <input
@@ -1323,21 +1398,29 @@
               max="1"
               step="0.02"
               value="0.42"
-              oninput="updateGlassTransparency(this.value)"
+              oninput="updateGlassTransparency(this.value, true)"
               class="w-full accent-sky-400 cursor-pointer"
             />
-            <div class="flex justify-between text-[10px] text-zinc-500">
-              <span>0.0 • עדשה שקופה (Clear Lensing)</span>
-              <span>1.0 • זכוכית חלבית (Frosted Tint)</span>
-            </div>
           </div>
 
-          <div class="bg-black/40 border border-white/10 rounded-2xl p-4 flex items-center justify-between">
-            <div>
-              <p class="text-xs font-semibold text-white">תצוגה מקדימה חיה</p>
-              <p class="text-[11px] text-zinc-400">הצבעים מסתנכרנים גם לאייקון הדפדפן וה-PWA</p>
+          <!-- Sphere Color Stops -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-zinc-300">5 גווני הכדור (Ready State)</span>
+              <button type="button" onclick="resetPaletteToDefault()" class="text-[11px] text-zinc-400 hover:text-white underline cursor-pointer">איפוס לברירת מחדל</button>
             </div>
-            <canvas id="settingsPreviewSphere" width="84" height="84" class="w-16 h-16 rounded-full"></canvas>
+            <div id="palette-stops-container" class="grid grid-cols-5 gap-2"></div>
+          </div>
+
+          <!-- Preset Palettes -->
+          <div class="space-y-2">
+            <span class="block text-xs text-zinc-400">ערכות מוכנות:</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="applyPresetPalette('obsidian')" class="glass-btn px-3.5 py-1.5 rounded-full text-xs text-sky-300 cursor-pointer">Obsidian Blue</button>
+              <button type="button" onclick="applyPresetPalette('silver')" class="glass-btn px-3.5 py-1.5 rounded-full text-xs text-zinc-200 cursor-pointer">Liquid Silver</button>
+              <button type="button" onclick="applyPresetPalette('arctic')" class="glass-btn px-3.5 py-1.5 rounded-full text-xs text-cyan-200 cursor-pointer">Arctic Ice</button>
+              <button type="button" onclick="applyPresetPalette('graphite')" class="glass-btn px-3.5 py-1.5 rounded-full text-xs text-zinc-300 cursor-pointer">Stealth Graphite</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1561,6 +1644,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         repoAliases: {},
         repoAvatars: {},
         pinnedPairs: [],
+        users: {},
         userEntities: [],
         customPalettes: {
           initial: [...DEFAULT_PALETTES.initial],
@@ -1572,13 +1656,21 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         }
       },
       configSha: null,
+      configSaveInFlight: false,
+      configSavePending: false,
+      configSaveNotifyQueued: false,
+      configSaveDebounceTimer: null,
       readmeSha: null,
       readmeContent: DEFAULT_README_MD,
       repos: [],
       pagesStatuses: {},
       repoFilter: 'all',
       revealedPairs: {},
+      repoRenderLimit: 3,
+      repoBatchSize: 3,
       logs: [],
+      logsRenderLimit: 12,
+      logsBatchSize: 10,
       rateLimitRemaining: null,
       lastCfRay: null,
       userEntities: []
@@ -1589,6 +1681,33 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
      * 2. TELEMETRY & STRUCTURED LOGGING ENGINE
      * ============================================================================
      */
+    let logsLazyObserver = null;
+
+    function setupLogsLazyObserver() {
+      const sentinel = document.getElementById('logs-lazy-sentinel');
+      const rootEl = document.getElementById('logs-list');
+      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+      if (logsLazyObserver) {
+        logsLazyObserver.disconnect();
+      }
+
+      logsLazyObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            state.logsRenderLimit = (Number(state.logsRenderLimit) || 12) + (Number(state.logsBatchSize) || 10);
+            renderLogs(false);
+          }
+        }
+      }, {
+        root: rootEl || null,
+        rootMargin: '120px 0px',
+        threshold: 0.01
+      });
+
+      logsLazyObserver.observe(sentinel);
+    }
+
     function addLog({ level = 'info', source = 'SYSTEM', action = '', status = null, durationMs = null, cfRay = null, details = '' }) {
       const entry = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1604,15 +1723,20 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       state.logs.unshift(entry);
       if (state.logs.length > 250) state.logs.pop();
       if (cfRay) state.lastCfRay = cfRay;
-      renderLogs();
+      renderLogs(false);
     }
 
-    function renderLogs() {
+    function renderLogs(resetLimit = false) {
       const listEl = document.getElementById('logs-list');
+      const sentinelEl = document.getElementById('logs-lazy-sentinel');
       const totalEl = document.getElementById('stat-total-logs');
       const rateEl = document.getElementById('stat-rate-limit');
       const rayEl = document.getElementById('stat-cf-ray');
       const errEl = document.getElementById('stat-error-count');
+
+      if (resetLimit) {
+        state.logsRenderLimit = state.logsBatchSize || 12;
+      }
 
       if (totalEl) totalEl.textContent = String(state.logs.length);
       if (rateEl) rateEl.textContent = state.rateLimitRemaining !== null ? String(state.rateLimitRemaining) : '—';
@@ -1621,11 +1745,16 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
       if (!listEl) return;
       if (!state.logs.length) {
-        listEl.innerHTML = '<div class="text-center text-zinc-500 py-8">אין רשומות לוג עדיין.</div>';
+        if (sentinelEl) sentinelEl.classList.add('hidden');
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-8 text-xs">אין רשומות לוג עדיין.</div>';
         return;
       }
 
-      listEl.innerHTML = state.logs.map(log => {
+      const limit = Math.max(state.logsBatchSize || 10, Number(state.logsRenderLimit) || 12);
+      const visibleLogs = state.logs.slice(0, limit);
+      const hasMoreLogs = state.logs.length > visibleLogs.length;
+
+      listEl.innerHTML = visibleLogs.map(log => {
         const color =
           log.level === 'error' ? 'text-rose-400 border-rose-500/20 bg-rose-500/5' :
           log.level === 'success' ? 'text-emerald-300 border-emerald-500/20 bg-emerald-500/5' :
@@ -1645,11 +1774,24 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           </div>
         `;
       }).join('');
+
+      if (sentinelEl) {
+        if (hasMoreLogs) {
+          listEl.appendChild(sentinelEl);
+          sentinelEl.classList.remove('hidden');
+          setupLogsLazyObserver();
+        } else {
+          sentinelEl.classList.add('hidden');
+          if (logsLazyObserver) {
+            logsLazyObserver.disconnect();
+          }
+        }
+      }
     }
 
     function clearLogs() {
       state.logs = [];
-      renderLogs();
+      renderLogs(true);
     }
 
     function exportLogsJson() {
@@ -1677,11 +1819,23 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
     function normalizeUserEntity(u) {
       const repos = getUserLinkedRepos(u);
       const cleanAvatar = typeof u.avatarUrl === 'string' ? u.avatarUrl.trim() : '';
+      const cleanFriends = Array.isArray(u.friends)
+        ? Array.from(new Set(u.friends.map(id => String(id || '').trim()).filter(id => id && id !== u.id)))
+        : [];
+      const cleanIncoming = Array.isArray(u.incomingRequests)
+        ? Array.from(new Set(u.incomingRequests.map(id => String(id || '').trim()).filter(id => id && id !== u.id && !cleanFriends.includes(id))))
+        : [];
+      const cleanOutgoing = Array.isArray(u.outgoingRequests)
+        ? Array.from(new Set(u.outgoingRequests.map(id => String(id || '').trim()).filter(id => id && id !== u.id && !cleanFriends.includes(id))))
+        : [];
       return {
         ...u,
         avatarUrl: cleanAvatar,
         linkedRepos: repos,
-        linkedRepo: repos[0] || ''
+        linkedRepo: repos[0] || '',
+        friends: cleanFriends,
+        incomingRequests: cleanIncoming,
+        outgoingRequests: cleanOutgoing
       };
     }
 
@@ -1691,10 +1845,22 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
             .filter(u => u && typeof u.id === 'string' && typeof u.name === 'string')
             .map(normalizeUserEntity)
         : [];
-      state.userEntities = normalized;
-      state.config.userEntities = normalized.map(normalizeUserEntity);
+      const validIds = new Set(normalized.map(u => u.id));
+      const cleaned = normalized.map(u => normalizeUserEntity({
+        ...u,
+        friends: u.friends.filter(id => validIds.has(id)),
+        incomingRequests: u.incomingRequests.filter(id => validIds.has(id)),
+        outgoingRequests: u.outgoingRequests.filter(id => validIds.has(id))
+      }));
+      const usersMap = {};
+      for (const u of cleaned) {
+        usersMap[u.id] = u.name;
+      }
+      state.userEntities = cleaned;
+      state.config.users = usersMap;
+      state.config.userEntities = cleaned.map(normalizeUserEntity);
       if (persist && state.user) {
-        saveStudioConfig(false);
+        queueStudioConfigSave(false);
       }
     }
 
@@ -1741,7 +1907,10 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         avatarUrl: rawAvatar,
         createdAt: Date.now(),
         linkedRepos: [],
-        linkedRepo: ''
+        linkedRepo: '',
+        friends: [],
+        incomingRequests: [],
+        outgoingRequests: []
       };
       state.userEntities.unshift(entity);
       if (input) input.value = '';
@@ -2130,7 +2299,14 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       });
 
       document.getElementById('confirm-delete-user-entity-btn').onclick = () => {
-        state.userEntities = state.userEntities.filter(u => u.id !== entityId);
+        state.userEntities = state.userEntities
+          .filter(u => u.id !== entityId)
+          .map(u => normalizeUserEntity({
+            ...u,
+            friends: (u.friends || []).filter(id => id !== entityId),
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== entityId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== entityId)
+          }));
         renderUserEntities();
         renderRepositoriesList();
         syncUserEntitiesWithConfig(true);
@@ -2138,6 +2314,96 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         showToast('המשתמש נמחק בהצלחה', 'info');
       };
     }
+
+    function sendFriendRequest(fromUserId, toUserId) {
+      if (!fromUserId || !toUserId || fromUserId === toUserId) return;
+      const sender = state.userEntities.find(u => u.id === fromUserId);
+      const receiver = state.userEntities.find(u => u.id === toUserId);
+      if (!sender || !receiver) return;
+
+      if ((sender.friends || []).includes(toUserId)) {
+        showToast('המשתמשים כבר חברים', 'info');
+        return;
+      }
+      if ((sender.incomingRequests || []).includes(toUserId)) {
+        acceptFriendRequest(fromUserId, toUserId);
+        return;
+      }
+
+      state.userEntities = state.userEntities.map(u => {
+        if (u.id === fromUserId) {
+          return normalizeUserEntity({
+            ...u,
+            outgoingRequests: [...(u.outgoingRequests || []), toUserId]
+          });
+        }
+        if (u.id === toUserId) {
+          return normalizeUserEntity({
+            ...u,
+            incomingRequests: [...(u.incomingRequests || []), fromUserId]
+          });
+        }
+        return u;
+      });
+
+      renderUserEntities();
+      syncUserEntitiesWithConfig(true);
+      triggerUsersSphereSuccess();
+      showToast(`בקשת חברות נשלחה אל ${receiver.name}`, 'success');
+    }
+
+    function acceptFriendRequest(userId, requesterId) {
+      if (!userId || !requesterId || userId === requesterId) return;
+      const requester = state.userEntities.find(u => u.id === requesterId);
+
+      state.userEntities = state.userEntities.map(u => {
+        if (u.id === userId) {
+          return normalizeUserEntity({
+            ...u,
+            friends: [...(u.friends || []), requesterId],
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== requesterId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== requesterId)
+          });
+        }
+        if (u.id === requesterId) {
+          return normalizeUserEntity({
+            ...u,
+            friends: [...(u.friends || []), userId],
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== userId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== userId)
+          });
+        }
+        return u;
+      });
+
+      renderUserEntities();
+      syncUserEntitiesWithConfig(true);
+      triggerUsersSphereSuccess();
+      showToast(`בקשת החברות${requester ? ` של ${requester.name}` : ''} אושרה`, 'success');
+    }
+
+    function toggleUserCardMenu(event, entityId) {
+      event.stopPropagation();
+      const targetMenu = document.getElementById(`user-card-menu-${entityId}`);
+      if (!targetMenu) return;
+      const isCurrentlyHidden = targetMenu.classList.contains('hidden');
+
+      document.querySelectorAll('.user-card-dropdown-menu').forEach(menu => {
+        menu.classList.add('hidden');
+      });
+
+      if (isCurrentlyHidden) {
+        targetMenu.classList.remove('hidden');
+      }
+    }
+
+    document.addEventListener('click', (event) => {
+      if (!event.target.closest('.user-card-menu-wrapper')) {
+        document.querySelectorAll('.user-card-dropdown-menu').forEach(menu => {
+          menu.classList.add('hidden');
+        });
+      }
+    });
 
     function renderUserEntities() {
       const container = document.getElementById('users-entities-list');
@@ -2154,6 +2420,8 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
       container.innerHTML = state.userEntities.map(u => {
         const linkedReposList = getUserLinkedRepos(u);
+        const friendsCount = Array.isArray(u.friends) ? u.friends.length : 0;
+        const incomingCount = Array.isArray(u.incomingRequests) ? u.incomingRequests.length : 0;
         const avatarBlock = u.avatarUrl
           ? `<div class="relative w-11 h-11 rounded-full shrink-0 overflow-hidden border border-white/25 bg-white/5">
                <img
@@ -2175,72 +2443,118 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
              </div>`;
 
         return `
-        <div class="content-surface rounded-2xl p-4 flex items-center justify-between gap-3">
+        <div class="content-surface rounded-2xl p-4 flex items-center justify-between gap-3 relative">
           <div class="flex items-center gap-3 min-w-0">
             ${avatarBlock}
             <div class="min-w-0">
-              <div class="font-bold text-sm text-white truncate">${escapeHtml(u.name)}</div>
-              <div class="text-xs font-mono text-sky-300 truncate mt-1" dir="ltr">${escapeHtml(u.id)}</div>
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="font-bold text-sm text-white truncate">${escapeHtml(u.name)}</div>
+                ${incomingCount ? `<span title="${incomingCount} בקשות חברות ממתינות" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/35 shrink-0">+${incomingCount} בקשה</span>` : ''}
+              </div>
+              <div class="flex items-center gap-2 mt-1 min-w-0">
+                <div class="text-xs font-mono text-sky-300 truncate" dir="ltr">${escapeHtml(u.id)}</div>
+                ${friendsCount ? `<span class="text-[11px] text-emerald-300/90 shrink-0">• ${friendsCount} חברים</span>` : ''}
+              </div>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
+
+          <div class="relative shrink-0 user-card-menu-wrapper">
             <button
               type="button"
-              onclick="openUserLinkedReposModal('${escapeAttr(u.id)}')"
-              title="מאגרים משויכים (${linkedReposList.length})"
-              aria-label="מאגרים משויכים"
-              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center ${linkedReposList.length ? 'text-emerald-300' : 'text-zinc-300'} hover:text-white shrink-0 cursor-pointer relative"
+              onclick="toggleUserCardMenu(event, '${escapeAttr(u.id)}')"
+              title="אפשרויות משתמש"
+              aria-label="אפשרויות משתמש"
+              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center text-zinc-200 hover:text-white cursor-pointer relative"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+              ${incomingCount ? `<span class="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]"></span>` : ''}
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <circle cx="12" cy="5" r="1.8" />
+                <circle cx="12" cy="12" r="1.8" />
+                <circle cx="12" cy="19" r="1.8" />
               </svg>
             </button>
-            <button
-              type="button"
-              onclick="openEditUserNameModal('${escapeAttr(u.id)}')"
-              title="ערוך שם משתמש"
-              aria-label="ערוך שם משתמש"
-              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center text-zinc-300 hover:text-white shrink-0 cursor-pointer"
+
+            <div
+              id="user-card-menu-${escapeAttr(u.id)}"
+              class="user-card-dropdown-menu hidden absolute left-0 top-11 z-40 w-52 liquid-glass rounded-2xl p-1.5 border border-white/15 shadow-2xl space-y-0.5"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onclick="openUserAvatarModal('${escapeAttr(u.id)}')"
-              title="עדכן קישור לתמונה"
-              aria-label="עדכן קישור לתמונה"
-              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center ${u.avatarUrl ? 'text-emerald-300' : 'text-zinc-300'} hover:text-white shrink-0 cursor-pointer"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <rect x="3" y="5" width="18" height="14" rx="2.5" />
-                <circle cx="8.5" cy="10" r="1.5" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M21 16l-5-5-4 4-2.5-2.5L3 19" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onclick="openUserEntityCreatedModal('${escapeAttr(u.id)}')"
-              title="מועד יצירת המשתמש"
-              aria-label="מועד יצירת המשתמש"
-              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center text-sky-300 hover:text-white shrink-0 cursor-pointer"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="9" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              onclick="deleteUserEntity('${escapeAttr(u.id)}')"
-              aria-label="מחק ישות"
-              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center text-rose-400 hover:bg-rose-500/15 shrink-0 cursor-pointer"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-              </svg>
-            </button>
+              <button
+                type="button"
+                onclick="toggleUserCardMenu(event, '${escapeAttr(u.id)}'); openUserFriendshipsModal('${escapeAttr(u.id)}')"
+                class="w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs ${incomingCount ? 'text-amber-300' : (friendsCount ? 'text-emerald-300' : 'text-zinc-200')} hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                  </svg>
+                  <span>חברויות ובקשות</span>
+                </span>
+                ${(incomingCount || friendsCount) ? `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full ${incomingCount ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">${incomingCount ? `+${incomingCount}` : friendsCount}</span>` : ''}
+              </button>
+
+              <button
+                type="button"
+                onclick="toggleUserCardMenu(event, '${escapeAttr(u.id)}'); openUserLinkedReposModal('${escapeAttr(u.id)}')"
+                class="w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs ${linkedReposList.length ? 'text-emerald-300' : 'text-zinc-200'} hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <span class="flex items-center gap-2.5">
+                  <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                  </svg>
+                  <span>מאגרים משויכים</span>
+                </span>
+                ${linkedReposList.length ? `<span class="font-mono text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">${linkedReposList.length}</span>` : ''}
+              </button>
+
+              <button
+                type="button"
+                onclick="toggleUserCardMenu(event, '${escapeAttr(u.id)}'); openEditUserNameModal('${escapeAttr(u.id)}')"
+                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-zinc-200 hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+                <span>ערוך שם משתמש</span>
+              </button>
+
+              <button
+                type="button"
+                onclick="toggleUserCardMenu(event, '${escapeAttr(u.id)}'); openUserAvatarModal('${escapeAttr(u.id)}')"
+                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs ${u.avatarUrl ? 'text-emerald-300' : 'text-zinc-200'} hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                  <circle cx="8.5" cy="10" r="1.5" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21 16l-5-5-4 4-2.5-2.5L3 19" />
+                </svg>
+                <span>עדכן תמונה</span>
+              </button>
+
+              <button
+                type="button"
+                onclick="toggleUserCardMenu(event, '${escapeAttr(u.id)}'); openUserEntityCreatedModal('${escapeAttr(u.id)}')"
+                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-sky-300 hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="9" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+                </svg>
+                <span>מועד יצירה</span>
+              </button>
+
+              <div class="my-1 border-t border-white/10"></div>
+
+              <button
+                type="button"
+                onclick="toggleUserCardMenu(event, '${escapeAttr(u.id)}'); deleteUserEntity('${escapeAttr(u.id)}')"
+                class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer"
+              >
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                <span>מחק משתמש</span>
+              </button>
+            </div>
           </div>
         </div>
       `;
@@ -2843,6 +3157,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         requestAnimationFrame(() => updateRepoFilterIndicator(true));
         if (!state.repos.length) loadRepositories(false);
       }
+      if (tabId === 'logs') renderLogs(true);
       if (tabId === 'settings') checkWorkerAndAppHealth();
       if (tabId === 'users') {
         setUsersSphereNeutral();
@@ -3319,25 +3634,356 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       return data;
     }
 
-    function utf8ToBase64(str) {
-      const bytes = new TextEncoder().encode(str);
-      let bin = '';
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
-    }
-
-    function base64ToUtf8(b64) {
-      const bin = atob(b64.replace(/\s/g, ''));
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder().decode(bytes);
-    }
-
     /**
      * ============================================================================
-     * 6. AUTHENTICATION & STUDIO CONFIG SYNC (.studio-config.json)
+     * 3B. FRIENDSHIP REQUESTS & SWIPE MANAGEMENT (STABLE ORDER)
      * ============================================================================
      */
+    function declineOrCancelFriendRequest(userId, otherUserId) {
+      if (!userId || !otherUserId || userId === otherUserId) return;
+      state.userEntities = state.userEntities.map(u => {
+        if (u.id === userId) {
+          return normalizeUserEntity({
+            ...u,
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== otherUserId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== otherUserId)
+          });
+        }
+        if (u.id === otherUserId) {
+          return normalizeUserEntity({
+            ...u,
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== userId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== userId)
+          });
+        }
+        return u;
+      });
+
+      renderUserEntities();
+      syncUserEntitiesWithConfig(true);
+      showToast('בקשת החברות בוטלה', 'info');
+    }
+
+    function removeFriendship(userId, friendId) {
+      if (!userId || !friendId || userId === friendId) return;
+      state.userEntities = state.userEntities.map(u => {
+        if (u.id === userId) {
+          return normalizeUserEntity({
+            ...u,
+            friends: (u.friends || []).filter(id => id !== friendId),
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== friendId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== friendId)
+          });
+        }
+        if (u.id === friendId) {
+          return normalizeUserEntity({
+            ...u,
+            friends: (u.friends || []).filter(id => id !== userId),
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== userId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== userId)
+          });
+        }
+        return u;
+      });
+
+      renderUserEntities();
+      syncUserEntitiesWithConfig(true);
+      showToast('החברות הוסרה', 'info');
+    }
+
+    function openUserFriendshipsModal(entityId) {
+      const entity = state.userEntities.find(u => u.id === entityId);
+      if (!entity) return;
+
+      let isSwipeAnimating = false;
+      const lockedUserIds = new Set();
+
+      const buildSmallAvatar = (u) => u.avatarUrl
+        ? `<img src="${escapeAttr(u.avatarUrl)}" alt="${escapeAttr(u.name)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-8 h-8 rounded-full object-cover border border-white/20 shrink-0 pointer-events-none" />
+           <div style="display:none" class="w-8 h-8 rounded-full bg-white/10 border border-white/20 items-center justify-center text-white/80 shrink-0 pointer-events-none">
+             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+           </div>`
+        : `<div class="w-8 h-8 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-white/80 shrink-0 pointer-events-none">
+             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /></svg>
+           </div>`;
+
+      const renderSwipeCard = (u, { statusBadge, rightAction, leftAction, borderClass, bgClass }) => `
+        <div
+          data-swipe-user-id="${escapeAttr(u.id)}"
+          data-swipe-right="${escapeAttr(rightAction || '')}"
+          data-swipe-left="${escapeAttr(leftAction || '')}"
+          class="friend-swipe-wrapper relative inline-flex overflow-hidden rounded-full border ${borderClass} ${bgClass} select-none touch-pan-y max-w-full"
+        >
+          <div class="friend-swipe-bg-right absolute inset-0 flex items-center justify-start px-2.5 bg-emerald-500/35 text-emerald-200 opacity-0 pointer-events-none transition-opacity duration-150">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+          </div>
+          <div class="friend-swipe-bg-left absolute inset-0 flex items-center justify-end px-2.5 bg-rose-500/35 text-rose-200 opacity-0 pointer-events-none transition-opacity duration-150">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          </div>
+          <div class="friend-swipe-card relative z-10 inline-flex items-center gap-2 pl-2.5 pr-1 py-1 bg-[#10131c]/95 backdrop-blur-md cursor-grab active:cursor-grabbing will-change-transform max-w-full">
+            <div class="flex items-center gap-2 min-w-0 pointer-events-none">
+              ${buildSmallAvatar(u)}
+              <span class="font-semibold text-xs text-white truncate max-w-[125px]">${escapeHtml(u.name)}</span>
+            </div>
+            ${statusBadge ? `<div class="shrink-0 pointer-events-none">${statusBadge}</div>` : ''}
+          </div>
+        </div>
+      `;
+
+      const renderFriendshipsContent = () => {
+        const current = state.userEntities.find(u => u.id === entityId);
+        const bodyEl = document.getElementById('user-friendships-modal-body');
+        const titleEl = document.getElementById('modal-title');
+        if (!current || !bodyEl) return;
+
+        const prevScrollEl = bodyEl.querySelector('.friendships-scroll-area');
+        const savedScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+
+        if (titleEl) {
+          titleEl.textContent = `חברויות ובקשות — ${current.name}`;
+        }
+
+        const others = state.userEntities.filter(u => u.id !== entityId);
+        if (!others.length) {
+          bodyEl.innerHTML = `
+            <div class="bg-black/40 border border-white/10 rounded-2xl p-5 text-center text-xs text-zinc-400">
+              אין משתמשים נוספים במערכת לשליחת בקשת חברות. צור משתמש נוסף כדי להתחיל.
+            </div>
+          `;
+          return;
+        }
+
+        const incomingSet = new Set(current.incomingRequests || []);
+        const friendsSet = new Set(current.friends || []);
+        const outgoingSet = new Set(current.outgoingRequests || []);
+
+        const incomingUsers = others.filter(u => incomingSet.has(u.id));
+        const friendsUsers = others.filter(u => friendsSet.has(u.id));
+        const outgoingUsers = others.filter(u => outgoingSet.has(u.id));
+        const availableUsers = others.filter(u =>
+          !friendsSet.has(u.id) &&
+          !incomingSet.has(u.id) &&
+          !outgoingSet.has(u.id)
+        );
+
+        bodyEl.innerHTML = `
+          <div class="friendships-scroll-area space-y-4 max-h-[58dvh] overflow-y-auto pr-0.5">
+            ${incomingUsers.length ? `
+              <div class="space-y-2">
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-xs font-semibold text-amber-300">בקשות ממתינות (${incomingUsers.length})</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  ${incomingUsers.map(u => renderSwipeCard(u, {
+                    statusBadge: `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/35">ממתין</span>`,
+                    rightAction: 'accept',
+                    leftAction: 'cancel',
+                    borderClass: 'border-amber-400/35',
+                    bgClass: 'bg-amber-500/10'
+                  })).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            ${outgoingUsers.length ? `
+              <div class="space-y-2">
+                <div class="flex items-center justify-between px-1">
+                  <span class="text-xs font-semibold text-sky-300">בקשות שנשלחו (${outgoingUsers.length})</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  ${outgoingUsers.map(u => renderSwipeCard(u, {
+                    statusBadge: `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/35">נשלח</span>`,
+                    rightAction: '',
+                    leftAction: 'cancel',
+                    borderClass: 'border-sky-400/30',
+                    bgClass: 'bg-sky-500/10'
+                  })).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-semibold text-emerald-300">חברים (${friendsUsers.length})</span>
+              </div>
+              ${friendsUsers.length ? `
+                <div class="flex flex-wrap gap-2">
+                  ${friendsUsers.map(u => renderSwipeCard(u, {
+                    statusBadge: `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/35">חבר</span>`,
+                    rightAction: '',
+                    leftAction: 'remove-friend',
+                    borderClass: 'border-emerald-400/30',
+                    bgClass: 'bg-emerald-500/10'
+                  })).join('')}
+                </div>
+              ` : `
+                <div class="bg-black/35 border border-white/10 rounded-2xl p-3 text-center text-[11px] text-zinc-400">
+                  עדיין אין חברים משויכים למשתמש זה.
+                </div>
+              `}
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-semibold text-zinc-300">משתמשים זמינים (${availableUsers.length})</span>
+              </div>
+              ${availableUsers.length ? `
+                <div class="flex flex-wrap gap-2">
+                  ${availableUsers.map(u => renderSwipeCard(u, {
+                    statusBadge: '',
+                    rightAction: 'send',
+                    leftAction: '',
+                    borderClass: 'border-white/12',
+                    bgClass: 'bg-white/[0.04]'
+                  })).join('')}
+                </div>
+              ` : `
+                <div class="bg-black/35 border border-white/10 rounded-2xl p-3 text-center text-[11px] text-zinc-500">
+                  אין משתמשים זמינים נוספים לשליחת בקשה.
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+
+        const newScrollEl = bodyEl.querySelector('.friendships-scroll-area');
+        if (newScrollEl && savedScrollTop > 0) {
+          newScrollEl.scrollTop = savedScrollTop;
+        }
+      };
+
+      openModal({
+        title: `חברויות ובקשות — ${entity.name}`,
+        bodyHtml: `<div id="user-friendships-modal-body"></div>`,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">סגור</button>
+        `
+      });
+
+      const bodyContainer = document.getElementById('user-friendships-modal-body');
+      if (bodyContainer) {
+        let activeSwipe = null;
+        const SWIPE_THRESHOLD = 64;
+
+        bodyContainer.onpointerdown = (e) => {
+          if (isSwipeAnimating) return;
+          if (e.button !== undefined && e.button !== 0) return;
+          const wrapper = e.target.closest('.friend-swipe-wrapper');
+          if (!wrapper || !bodyContainer.contains(wrapper)) return;
+
+          const targetId = wrapper.getAttribute('data-swipe-user-id');
+          if (!targetId || lockedUserIds.has(targetId)) return;
+
+          const card = wrapper.querySelector('.friend-swipe-card');
+          if (!card) return;
+
+          card.style.transition = 'none';
+          activeSwipe = {
+            pointerId: e.pointerId,
+            wrapper,
+            card,
+            bgRight: wrapper.querySelector('.friend-swipe-bg-right'),
+            bgLeft: wrapper.querySelector('.friend-swipe-bg-left'),
+            targetId,
+            rightAction: wrapper.getAttribute('data-swipe-right'),
+            leftAction: wrapper.getAttribute('data-swipe-left'),
+            startX: e.clientX,
+            startY: e.clientY,
+            dx: 0,
+            lockedHorizontal: false
+          };
+          try { wrapper.setPointerCapture(e.pointerId); } catch (_) {}
+        };
+
+        bodyContainer.onpointermove = (e) => {
+          if (!activeSwipe || activeSwipe.pointerId !== e.pointerId) return;
+          const rawDx = e.clientX - activeSwipe.startX;
+          const rawDy = e.clientY - activeSwipe.startY;
+
+          if (!activeSwipe.lockedHorizontal) {
+            if (Math.abs(rawDy) > Math.abs(rawDx) && Math.abs(rawDy) > 8) {
+              activeSwipe = null;
+              return;
+            }
+            if (Math.abs(rawDx) > 8) {
+              activeSwipe.lockedHorizontal = true;
+            } else {
+              return;
+            }
+          }
+
+          let clampedDx = rawDx;
+          if (rawDx > 0 && !activeSwipe.rightAction) {
+            clampedDx = Math.min(24, rawDx * 0.22);
+          } else if (rawDx < 0 && !activeSwipe.leftAction) {
+            clampedDx = Math.max(-24, rawDx * 0.22);
+          } else {
+            clampedDx = Math.max(-130, Math.min(130, rawDx));
+          }
+
+          activeSwipe.dx = clampedDx;
+          activeSwipe.card.style.transform = `translate3d(${clampedDx}px, 0, 0)`;
+
+          if (activeSwipe.bgRight) {
+            activeSwipe.bgRight.style.opacity = (clampedDx > 10 && activeSwipe.rightAction)
+              ? String(Math.min(1, clampedDx / SWIPE_THRESHOLD))
+              : '0';
+          }
+          if (activeSwipe.bgLeft) {
+            activeSwipe.bgLeft.style.opacity = (clampedDx < -10 && activeSwipe.leftAction)
+              ? String(Math.min(1, Math.abs(clampedDx) / SWIPE_THRESHOLD))
+              : '0';
+          }
+        };
+
+        const finishSwipe = (e) => {
+          if (!activeSwipe || activeSwipe.pointerId !== e.pointerId) return;
+          const swipe = activeSwipe;
+          activeSwipe = null;
+          try { swipe.wrapper.releasePointerCapture(e.pointerId); } catch (_) {}
+
+          const triggeredRight = swipe.dx >= SWIPE_THRESHOLD && Boolean(swipe.rightAction);
+          const triggeredLeft = swipe.dx <= -SWIPE_THRESHOLD && Boolean(swipe.leftAction);
+
+          if ((triggeredRight || triggeredLeft) && !isSwipeAnimating && !lockedUserIds.has(swipe.targetId)) {
+            isSwipeAnimating = true;
+            lockedUserIds.add(swipe.targetId);
+            swipe.wrapper.style.pointerEvents = 'none';
+
+            const exitX = triggeredRight ? 260 : -260;
+            swipe.card.style.transition = 'transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.2s ease';
+            swipe.card.style.transform = `translate3d(${exitX}px, 0, 0)`;
+            swipe.card.style.opacity = '0.2';
+
+            const action = triggeredRight ? swipe.rightAction : swipe.leftAction;
+            const targetId = swipe.targetId;
+            setTimeout(() => {
+              try {
+                if (action === 'send') sendFriendRequest(entityId, targetId);
+                else if (action === 'accept') acceptFriendRequest(entityId, targetId);
+                else if (action === 'cancel') declineOrCancelFriendRequest(entityId, targetId);
+                else if (action === 'remove-friend') removeFriendship(entityId, targetId);
+                renderFriendshipsContent();
+              } finally {
+                lockedUserIds.delete(targetId);
+                isSwipeAnimating = false;
+              }
+            }, 170);
+          } else {
+            swipe.card.style.transition = 'transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1)';
+            swipe.card.style.transform = 'translate3d(0, 0, 0)';
+            if (swipe.bgRight) swipe.bgRight.style.opacity = '0';
+            if (swipe.bgLeft) swipe.bgLeft.style.opacity = '0';
+          }
+        };
+
+        bodyContainer.onpointerup = finishSwipe;
+        bodyContainer.onpointercancel = finishSwipe;
+      }
+
+      renderFriendshipsContent();
+    }
+
     function togglePatLockPlaceholder() {
       const input = document.getElementById('pat-input');
       const lockEl = document.getElementById('pat-lock-placeholder');
@@ -3350,6 +3996,25 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       const lockEl = document.getElementById('app-pass-lock-placeholder');
       if (!input || !lockEl) return;
       lockEl.style.opacity = input.value.length > 0 ? '0' : '1';
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(String(str ?? ''));
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) {
+        bin += String.fromCharCode(bytes[i]);
+      }
+      return btoa(bin);
+    }
+
+    function base64ToUtf8(b64) {
+      const clean = String(b64 ?? '').replace(/\s/g, '');
+      const bin = atob(clean);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) {
+        bytes[i] = bin.charCodeAt(i);
+      }
+      return new TextDecoder().decode(bytes);
     }
 
     document.getElementById('pat-pill-form')?.addEventListener('submit', async (e) => {
@@ -3496,6 +4161,18 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
                 .filter(u => u && typeof u.id === 'string' && typeof u.name === 'string')
                 .map(normalizeUserEntity)
             : [];
+          const loadedUsersMap = parsed.users && typeof parsed.users === 'object' && !Array.isArray(parsed.users)
+            ? { ...parsed.users }
+            : {};
+          for (const [uid, uname] of Object.entries(loadedUsersMap)) {
+            if (typeof uid === 'string' && typeof uname === 'string' && !loadedEntities.some(e => e.id === uid)) {
+              loadedEntities.push(normalizeUserEntity({ id: uid, name: uname, createdAt: Date.now() }));
+            }
+          }
+          const mergedUsersMap = {};
+          for (const u of loadedEntities) {
+            mergedUsersMap[u.id] = u.name;
+          }
           state.userEntities = loadedEntities;
           state.config = {
             ...state.config,
@@ -3504,6 +4181,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
             customPalettes: mergedCustomPalettes,
             repoAliases: normalizedAliases,
             pinnedPairs: loadedPinnedPairs,
+            users: mergedUsersMap,
             userEntities: loadedEntities
           };
           setUsersSphereNeutral();
@@ -3553,6 +4231,17 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
     async function saveStudioConfig(showNotify = false) {
       if (!state.user) return;
+      if (showNotify) state.configSaveNotifyQueued = true;
+
+      if (state.configSaveInFlight) {
+        state.configSavePending = true;
+        return;
+      }
+
+      state.configSaveInFlight = true;
+      const shouldNotify = state.configSaveNotifyQueued;
+      state.configSaveNotifyQueued = false;
+
       const owner = state.user.login;
       const targetRepo = state.activeConfigRepo || STUDIO_BACKEND_REPO;
 
@@ -3570,25 +4259,50 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
             .map(normalizeUserEntity)
         : (Array.isArray(state.config.userEntities) ? state.config.userEntities.map(normalizeUserEntity) : []);
 
+      const usersMap = {};
+      for (const u of safeEntities) {
+        usersMap[u.id] = u.name;
+      }
+
       const payload = {
         ...state.config,
+        users: usersMap,
         userEntities: safeEntities,
         updatedAt: new Date().toISOString()
       };
 
       try {
-        const res = await pushFileToRepo(
-          owner,
-          targetRepo,
-          STUDIO_CONFIG_PATH,
-          JSON.stringify(payload, null, 2),
-          'Sync AutoGit Studio configuration & user entities',
-          state.configSha
-        );
+        let res;
+        try {
+          res = await pushFileToRepo(
+            owner,
+            targetRepo,
+            STUDIO_CONFIG_PATH,
+            JSON.stringify(payload, null, 2),
+            'Sync AutoGit Studio configuration & user entities',
+            state.configSha
+          );
+        } catch (err) {
+          if (err.status === 409 || err.status === 422) {
+            const latestFile = await ghFetch(`/repos/${owner}/${targetRepo}/contents/${STUDIO_CONFIG_PATH}`);
+            state.configSha = latestFile?.sha || null;
+            res = await pushFileToRepo(
+              owner,
+              targetRepo,
+              STUDIO_CONFIG_PATH,
+              JSON.stringify(payload, null, 2),
+              'Sync AutoGit Studio configuration & user entities (retry)',
+              state.configSha
+            );
+          } else {
+            throw err;
+          }
+        }
+
         if (res?.content?.sha) state.configSha = res.content.sha;
         state.config = { ...state.config, ...payload };
         state.userEntities = safeEntities;
-        if (showNotify) {
+        if (shouldNotify) {
           showToast('ההגדרות והישויות נשמרו וסונכרנו לענן', 'success');
         }
       } catch (err) {
@@ -3598,10 +4312,27 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           action: 'Save Studio Config',
           details: err.message
         });
-        if (showNotify) {
+        if (shouldNotify) {
           showToast(`שגיאה בשמירת הקונפיג: ${err.message}`, 'error');
         }
+      } finally {
+        state.configSaveInFlight = false;
+        if (state.configSavePending) {
+          state.configSavePending = false;
+          saveStudioConfig(false);
+        }
       }
+    }
+
+    function queueStudioConfigSave(showNotify = false) {
+      if (showNotify) state.configSaveNotifyQueued = true;
+      if (state.configSaveDebounceTimer) {
+        clearTimeout(state.configSaveDebounceTimer);
+      }
+      state.configSaveDebounceTimer = setTimeout(() => {
+        state.configSaveDebounceTimer = null;
+        saveStudioConfig(false);
+      }, 280);
     }
 
     /**
@@ -3959,6 +4690,36 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
      * ============================================================================
      */
     let isLoadingRepos = false;
+    let reposLazyObserver = null;
+    const polledPagesSet = new Set();
+
+    function setupReposLazyObserver() {
+      const sentinel = document.getElementById('repos-lazy-sentinel');
+      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+
+      if (reposLazyObserver) {
+        reposLazyObserver.disconnect();
+      }
+
+      reposLazyObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            loadMoreRepoBlocks();
+          }
+        }
+      }, {
+        root: null,
+        rootMargin: '160px 0px',
+        threshold: 0.01
+      });
+
+      reposLazyObserver.observe(sentinel);
+    }
+
+    function loadMoreRepoBlocks() {
+      state.repoRenderLimit = (Number(state.repoRenderLimit) || 3) + 2;
+      renderRepositoriesList(false);
+    }
 
     function setRefreshIconSpinning(triggerEl, spinning) {
       const svg = triggerEl?.matches?.('svg') ? triggerEl : triggerEl?.querySelector?.('svg');
@@ -3969,6 +4730,8 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
     async function loadRepositories(showNotify = false, triggerBtn = null) {
       if (!state.user || isLoadingRepos) return;
       isLoadingRepos = true;
+      polledPagesSet.clear();
+      state.repoRenderLimit = state.repoBatchSize;
       setRefreshIconSpinning(triggerBtn, true);
 
       try {
@@ -3978,12 +4741,15 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           const batch = await ghFetch(`/user/repos?per_page=100&page=${page}&sort=updated&affiliation=owner,collaborator,organization_member`);
           if (!Array.isArray(batch) || !batch.length) break;
           allRepos.push(...batch);
+          state.repos = [...allRepos];
+          if (page === 1) {
+            renderRepositoriesList(true);
+          }
           if (batch.length < 100) break;
           page++;
         }
         state.repos = allRepos;
-        renderRepositoriesList();
-        await pollLivePagesStatuses();
+        renderRepositoriesList(false);
         if (showNotify) showToast(`נטענו ${allRepos.length} מאגרים בהצלחה`, 'success');
       } catch (err) {
         showToast(`שגיאה בטעינת מאגרים: ${err.message}`, 'error');
@@ -3993,49 +4759,18 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       }
     }
 
-    async function refreshRepoPair(baseSlug, triggerBtn = null) {
-      if (!state.user || !baseSlug) return;
-      const owner = state.user.login;
-      const feName = `${baseSlug}_Frontend`;
-      const beName = `${baseSlug}_Backend`;
-      setRefreshIconSpinning(triggerBtn, true);
-
-      try {
-        for (const repoName of [feName, beName]) {
-          try {
-            const freshRepo = await ghFetch(`/repos/${owner}/${repoName}`);
-            const idx = state.repos.findIndex(r => r.name === repoName);
-            if (idx !== -1) {
-              state.repos[idx] = freshRepo;
-            } else {
-              state.repos.unshift(freshRepo);
-            }
-            if (!freshRepo.private) {
-              try {
-                const pagesInfo = await ghFetch(`/repos/${owner}/${repoName}/pages`);
-                const liveUrl = pagesInfo.html_url || `https://${owner.toLowerCase()}.github.io/${repoName}/`;
-                state.pagesStatuses[repoName] = {
-                  state: pagesInfo.status === 'built' ? 'LIVE' : 'DEPLOYING',
-                  url: liveUrl
-                };
-              } catch (pErr) {
-                if (pErr.status === 404) {
-                  state.pagesStatuses[repoName] = { state: 'OFFLINE', url: null };
-                }
-              }
-            }
-          } catch (_) {}
-        }
-        renderRepositoriesList();
-      } finally {
-        setRefreshIconSpinning(triggerBtn, false);
-      }
-    }
-
-    async function pollLivePagesStatuses() {
+    async function pollLivePagesStatuses(targetRepoNames = null) {
       const owner = state.user?.login;
       if (!owner) return;
-      const publicRepos = state.repos.filter(r => !r.private);
+      const targetSet = Array.isArray(targetRepoNames) ? new Set(targetRepoNames) : null;
+      const publicRepos = state.repos.filter(r =>
+        !r.private &&
+        (!targetSet || targetSet.has(r.name)) &&
+        !polledPagesSet.has(r.name)
+      );
+      if (!publicRepos.length) return;
+
+      publicRepos.forEach(r => polledPagesSet.add(r.name));
 
       await Promise.all(publicRepos.map(async (repo) => {
         try {
@@ -4053,11 +4788,12 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         }
       }));
 
-      renderRepositoriesList();
+      renderRepositoriesList(false);
     }
 
     function setRepoFilter(filter) {
       state.repoFilter = filter;
+      state.repoRenderLimit = state.repoBatchSize;
       document.querySelectorAll('.repo-filter-btn').forEach(btn => {
         const isActive = btn.dataset.filter === filter;
         btn.classList.toggle('text-white', isActive);
@@ -4069,13 +4805,14 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         applyRepoGridCols(4, true);
       }
       updateRepoFilterIndicator(false);
-      renderRepositoriesList();
+      renderRepositoriesList(true);
     }
 
     function handleRepoSearchInput() {
       const input = document.getElementById('repo-search-input');
       const clearBtn = document.getElementById('repo-search-clear-btn');
       const glassIcon = document.getElementById('repo-search-glass-icon');
+      state.repoRenderLimit = state.repoBatchSize;
       if (input) {
         const hasText = input.value.length > 0;
         if (clearBtn) {
@@ -4086,7 +4823,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           glassIcon.style.opacity = hasText ? '0' : '1';
         }
       }
-      renderRepositoriesList();
+      renderRepositoriesList(true);
     }
 
     function clearRepoSearch() {
@@ -4096,6 +4833,40 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         input.focus();
       }
       handleRepoSearchInput();
+    }
+
+    async function refreshRepoPair(baseSlug, triggerBtn = null) {
+      if (!state.user || !baseSlug) return;
+      const owner = state.user.login;
+      const targets = [`${baseSlug}_Frontend`, `${baseSlug}_Backend`];
+      setRefreshIconSpinning(triggerBtn, true);
+
+      try {
+        for (const repoName of targets) {
+          try {
+            const freshRepo = await ghFetch(`/repos/${owner}/${repoName}`);
+            const idx = state.repos.findIndex(r => r.name === repoName);
+            if (idx !== -1) state.repos[idx] = freshRepo;
+            if (!freshRepo.private) {
+              try {
+                const pagesInfo = await ghFetch(`/repos/${owner}/${repoName}/pages`);
+                const liveUrl = pagesInfo.html_url || `https://${owner.toLowerCase()}.github.io/${repoName}/`;
+                state.pagesStatuses[repoName] = {
+                  state: pagesInfo.status === 'built' ? 'LIVE' : 'DEPLOYING',
+                  url: liveUrl
+                };
+              } catch (pErr) {
+                if (pErr.status === 404) {
+                  state.pagesStatuses[repoName] = { state: 'OFFLINE', url: null };
+                }
+              }
+            }
+          } catch (_) {}
+        }
+        renderRepositoriesList(false);
+      } finally {
+        setRefreshIconSpinning(triggerBtn, false);
+      }
     }
 
     function getBaseSlug(repoName) {
@@ -4121,7 +4892,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
     function blurRepoPairCard(baseSlug) {
       if (!baseSlug || !state.config.repoAliases?.[baseSlug]) return;
       delete state.revealedPairs[baseSlug];
-      renderRepositoriesList();
+      renderRepositoriesList(false);
     }
 
     async function togglePinRepoPair(baseSlug) {
@@ -4135,14 +4906,83 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       } else {
         state.config.pinnedPairs = [baseSlug, ...state.config.pinnedPairs];
       }
-      renderRepositoriesList();
-      await saveStudioConfig(false);
-      showToast(isPinned ? 'הזוג הוסר מההצמדה' : 'הזוג הוצמד לראש הרשימה', 'info');
+      renderRepositoriesList(false);
+      await saveStudioConfig(true);
     }
 
-    function renderRepositoriesList() {
+    let pairElapsedIntervalId = null;
+
+    function formatElapsedFromUnix(unixSec) {
+      const secNum = Number(unixSec);
+      if (!Number.isFinite(secNum) || secNum <= 0) return 'NA';
+      const diffSec = Math.max(0, Math.floor(Date.now() / 1000) - secNum);
+      const days = Math.floor(diffSec / 86400);
+      const hours = Math.floor((diffSec % 86400) / 3600);
+      const minutes = Math.floor((diffSec % 3600) / 60);
+      const seconds = diffSec % 60;
+      const parts = [];
+      if (days > 0) parts.push(`${days} ימים`);
+      if (hours > 0 || days > 0) parts.push(`${hours} שעות`);
+      if (minutes > 0 || hours > 0 || days > 0) parts.push(`${minutes} דקות`);
+      parts.push(`${seconds} שניות`);
+      return `לפני ${parts.join(', ')}`;
+    }
+
+    function openPairCreatedModal(baseSlug, exactTimestamp, exactUnix) {
+      if (pairElapsedIntervalId) {
+        clearInterval(pairElapsedIntervalId);
+        pairElapsedIntervalId = null;
+      }
+      const label = state.config.repoAliases?.[baseSlug] || baseSlug;
+      const initialElapsed = formatElapsedFromUnix(exactUnix);
+      openModal({
+        title: `מועד יצירת הזוג — ${label}`,
+        bodyHtml: `
+          <div class="bg-black/45 border border-white/10 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">מזהה זוג:</span>
+              <span class="font-mono text-zinc-200" dir="ltr">${escapeHtml(baseSlug)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">נוצר בתאריך ושעה:</span>
+              <span class="font-mono font-semibold text-sky-300" dir="ltr">${escapeHtml(exactTimestamp || 'NA')}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">Unix Timestamp:</span>
+              <span class="font-mono font-semibold text-emerald-300" dir="ltr">${escapeHtml(exactUnix || 'NA')}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">לפני כמה זמן:</span>
+              <span id="pair-live-elapsed" class="font-semibold text-amber-300">${escapeHtml(initialElapsed)}</span>
+            </div>
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">סגור</button>
+        `
+      });
+
+      if (initialElapsed !== 'NA') {
+        pairElapsedIntervalId = setInterval(() => {
+          const el = document.getElementById('pair-live-elapsed');
+          if (!el) {
+            clearInterval(pairElapsedIntervalId);
+            pairElapsedIntervalId = null;
+            return;
+          }
+          el.textContent = formatElapsedFromUnix(exactUnix);
+        }, 1000);
+      }
+    }
+
+    function renderRepositoriesList(resetLimit = false) {
       const container = document.getElementById('repos-container');
+      const sentinel = document.getElementById('repos-lazy-sentinel');
       if (!container) return;
+
+      if (resetLimit) {
+        state.repoRenderLimit = state.repoBatchSize;
+      }
 
       const query = (document.getElementById('repo-search-input')?.value || '').trim().toLowerCase();
       const repoNamesSet = new Set(state.repos.map(r => r.name));
@@ -4174,6 +5014,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       const isCompactGrid = cols >= 3;
 
       if (!filtered.length) {
+        if (sentinel) sentinel.classList.add('hidden');
         container.innerHTML = `
           <div class="col-span-full content-surface rounded-3xl p-10 text-center text-zinc-400 text-sm">
             לא נמצאו מאגרים התואמים לחיפוש הנוכחי.
@@ -4577,91 +5418,31 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         }
       }
 
-      container.innerHTML = blocks.join('');
-    }
+      const renderLimit = Math.max(state.repoBatchSize, Number(state.repoRenderLimit) || 3);
+      const visibleBlocks = blocks.slice(0, renderLimit);
+      const remainingCount = Math.max(0, blocks.length - visibleBlocks.length);
 
-    let pairElapsedIntervalId = null;
+      container.innerHTML = visibleBlocks.join('');
 
-    function formatElapsedFromUnix(unixSeconds) {
-      const parsedUnix = Number(unixSeconds);
-      if (!Number.isFinite(parsedUnix) || parsedUnix <= 0) {
-        return 'NA';
-      }
-
-      const nowUnix = Math.floor(Date.now() / 1000);
-      let rem = Math.max(0, nowUnix - parsedUnix);
-      const days = Math.floor(rem / 86400);
-      rem %= 86400;
-      const hours = Math.floor(rem / 3600);
-      rem %= 3600;
-      const minutes = Math.floor(rem / 60);
-      const seconds = rem % 60;
-
-      const parts = [];
-      if (days > 0) {
-        parts.push(`${days} ${days === 1 ? 'יום' : 'ימים'}`);
-      }
-      if (hours > 0) {
-        parts.push(`${hours} ${hours === 1 ? 'שעה' : 'שעות'}`);
-      }
-      if (minutes > 0) {
-        parts.push(`${minutes} ${minutes === 1 ? 'דקה' : 'דקות'}`);
-      }
-      if (seconds > 0 || parts.length === 0) {
-        parts.push(`${seconds} ${seconds === 1 ? 'שנייה' : 'שניות'}`);
-      }
-
-      return `לפני ${parts.join(', ')}`;
-    }
-
-    function openPairCreatedModal(baseSlug, formattedTime, unixTime = 'NA') {
-      if (pairElapsedIntervalId) {
-        clearInterval(pairElapsedIntervalId);
-        pairElapsedIntervalId = null;
-      }
-
-      const label = state.config.repoAliases?.[baseSlug] || baseSlug;
-      const displayTime = formattedTime || 'NA';
-      const displayUnix = unixTime || 'NA';
-      const initialElapsed = formatElapsedFromUnix(displayUnix);
-
-      openModal({
-        title: `מועד יצירת הזוג — ${label}`,
-        bodyHtml: `
-          <div class="bg-black/45 border border-white/10 rounded-2xl p-4 space-y-2.5">
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="text-zinc-400">זוג מאגרים:</span>
-              <span class="font-mono text-zinc-200" dir="ltr">${escapeHtml(baseSlug)}</span>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="text-zinc-400">נוצר בתאריך ושעה:</span>
-              <span class="font-mono font-semibold text-sky-300" dir="ltr">${escapeHtml(displayTime)}</span>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="text-zinc-400">Unix Timestamp:</span>
-              <span class="font-mono font-semibold text-emerald-300" dir="ltr">${escapeHtml(displayUnix)}</span>
-            </div>
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <span class="text-zinc-400">לפני כמה זמן:</span>
-              <span id="pair-live-elapsed" class="font-semibold text-amber-300">${escapeHtml(initialElapsed)}</span>
-            </div>
-          </div>
-        `,
-        footerHtml: `
-          <button type="button" onclick="closeModal()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">סגור</button>
-        `
-      });
-
-      if (initialElapsed !== 'NA') {
-        pairElapsedIntervalId = setInterval(() => {
-          const el = document.getElementById('pair-live-elapsed');
-          if (!el) {
-            clearInterval(pairElapsedIntervalId);
-            pairElapsedIntervalId = null;
-            return;
+      if (sentinel) {
+        if (remainingCount > 0) {
+          sentinel.classList.remove('hidden');
+          setupReposLazyObserver();
+        } else {
+          sentinel.classList.add('hidden');
+          if (reposLazyObserver) {
+            reposLazyObserver.disconnect();
           }
-          el.textContent = formatElapsedFromUnix(displayUnix);
-        }, 1000);
+        }
+      }
+
+      const visibleRepoNames = Array.from(renderedNames).slice(0, renderLimit * 2);
+      const unpolledVisiblePublic = visibleRepoNames.filter(name => {
+        const r = repoByName.get(name);
+        return r && !r.private && !polledPagesSet.has(name);
+      });
+      if (unpolledVisiblePublic.length) {
+        pollLivePagesStatuses(unpolledVisiblePublic);
       }
     }
 
@@ -5219,7 +6000,7 @@ ${vaultBlock}
             appResEl.textContent = appStatus.installed
               ? `מותקן (ID: ${appStatus.installationId})`
               : 'לא מותקן בחשבון';
-            appResEl.className = appStatus.installed ? 'font-mono text-emerald-300' : 'font-mono text-amber-300';
+            appResEl.className = appResEl.installed ? 'font-mono text-emerald-300' : 'font-mono text-amber-300';
           }
         } catch (err) {
           if (appResEl) {

@@ -180,15 +180,27 @@
 
     .repo-pair-shell {
       position: relative;
-      border-radius: 28px;
-      padding: 10px;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0%, rgba(255, 255, 255, 0.008) 100%);
-      border: 1px solid rgba(186, 230, 253, 0.22);
+      border-radius: 30px;
+      padding: 16px;
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.055) 0%, rgba(255, 255, 255, 0.012) 100%);
+      border: 2px solid rgba(125, 211, 252, 0.48);
       box-shadow:
-        0 0 24px -10px rgba(125, 211, 252, 0.28),
-        inset 0 1px 0 rgba(255, 255, 255, 0.16),
-        inset 0 0 18px rgba(125, 211, 252, 0.03);
+        0 14px 36px -12px rgba(0, 0, 0, 0.85),
+        0 0 28px -6px rgba(56, 189, 248, 0.42),
+        0 0 0 1px rgba(125, 211, 252, 0.14),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.28),
+        inset 0 0 22px rgba(56, 189, 248, 0.07);
       transition: border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+
+    .repo-pair-shell:hover {
+      border-color: rgba(186, 230, 253, 0.78);
+      box-shadow:
+        0 18px 42px -10px rgba(0, 0, 0, 0.9),
+        0 0 38px -4px rgba(56, 189, 248, 0.56),
+        0 0 0 1px rgba(186, 230, 253, 0.24),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
+        inset 0 0 28px rgba(56, 189, 248, 0.11);
     }
 
     .repo-pair-shell:hover {
@@ -1153,7 +1165,7 @@
       </div>
 
       <!-- Repositories Grid -->
-      <div id="repos-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4 transition-all duration-300">
+      <div id="repos-container" class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6 transition-all duration-300">
         <div class="col-span-full content-surface rounded-3xl p-10 text-center text-zinc-400 text-sm">
           טוען מאגרים מ-GitHub...
         </div>
@@ -1547,6 +1559,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         glassTransparency: 0.42,
         repoGridCols: 2,
         repoAliases: {},
+        repoAvatars: {},
         userEntities: [],
         customPalettes: {
           initial: [...DEFAULT_PALETTES.initial],
@@ -1563,6 +1576,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       repos: [],
       pagesStatuses: {},
       repoFilter: 'all',
+      revealedPairs: {},
       logs: [],
       rateLimitRemaining: null,
       lastCfRay: null,
@@ -1951,6 +1965,150 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       };
     }
 
+    function openEditUserNameModal(entityId) {
+      const entity = state.userEntities.find(u => u.id === entityId);
+      if (!entity) return;
+
+      openModal({
+        title: `עריכת שם משתמש — ${entity.name}`,
+        bodyHtml: `
+          <div class="space-y-3">
+            <p class="text-xs text-zinc-400">הזן שם חדש עבור המשתמש (<span class="font-mono text-sky-300" dir="ltr">${escapeHtml(entity.id)}</span>).</p>
+            <input
+              id="edit-user-name-modal-input"
+              type="text"
+              dir="auto"
+              value="${escapeAttr(entity.name)}"
+              placeholder="שם המשתמש"
+              class="glass-input w-full rounded-2xl px-4 py-2.5 text-sm"
+            />
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+          <button type="button" id="save-edit-user-name-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור שם</button>
+        `
+      });
+
+      setTimeout(() => {
+        const inp = document.getElementById('edit-user-name-modal-input');
+        if (inp) {
+          inp.focus();
+          inp.select();
+        }
+      }, 80);
+
+      document.getElementById('save-edit-user-name-btn').onclick = () => {
+        const nextName = (document.getElementById('edit-user-name-modal-input')?.value || '').trim();
+        if (!nextName) {
+          showToast('שם המשתמש לא יכול להיות ריק', 'error');
+          return;
+        }
+        const normalizedNext = nextName.toLowerCase();
+        const duplicate = state.userEntities.some(
+          u => u.id !== entityId && typeof u.name === 'string' && u.name.trim().toLowerCase() === normalizedNext
+        );
+        if (duplicate) {
+          showToast('כבר קיים משתמש עם שם זה', 'error');
+          return;
+        }
+
+        state.userEntities = state.userEntities.map(u =>
+          u.id === entityId ? normalizeUserEntity({ ...u, name: nextName }) : u
+        );
+        renderUserEntities();
+        renderRepositoriesList();
+        syncUserEntitiesWithConfig(true);
+        closeModal();
+        showToast('שם המשתמש עודכן בהצלחה', 'success');
+      };
+    }
+
+    function openUserLinkedReposModal(entityId) {
+      const entity = state.userEntities.find(u => u.id === entityId);
+      if (!entity) return;
+
+      const renderLinkedList = () => {
+        const currentEntity = state.userEntities.find(u => u.id === entityId);
+        const bodyEl = document.getElementById('user-linked-repos-modal-body');
+        if (!currentEntity || !bodyEl) return;
+
+        const reposList = getUserLinkedRepos(currentEntity);
+        if (!reposList.length) {
+          bodyEl.innerHTML = `
+            <div class="bg-black/40 border border-white/10 rounded-2xl p-5 text-center text-xs text-zinc-400">
+              אין מאגרים משויכים למשתמש זה כרגע.
+            </div>
+          `;
+          return;
+        }
+
+        bodyEl.innerHTML = `
+          <div class="space-y-2 max-h-[52dvh] overflow-y-auto pr-0.5">
+            ${reposList.map(repoKey => {
+              const baseSlug = (typeof getBaseSlug === 'function' ? getBaseSlug(repoKey) : null) || repoKey;
+              const alias = state.config.repoAliases?.[repoKey] || state.config.repoAliases?.[baseSlug] || '';
+              const pairAvatar = state.config.repoAvatars?.[baseSlug] || '';
+              const avatarThumb = pairAvatar
+                ? `<img src="${escapeAttr(pairAvatar)}" alt="${escapeAttr(alias || repoKey)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-9 h-9 rounded-full object-cover border border-white/20 shrink-0" />
+                   <div style="display:none" class="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 items-center justify-center text-emerald-300 shrink-0">
+                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                       <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                     </svg>
+                   </div>`
+                : `<div class="w-9 h-9 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 shrink-0">
+                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                       <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                     </svg>
+                   </div>`;
+
+              return `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-white/[0.04] border border-white/10">
+                  <div class="flex items-center gap-3 min-w-0">
+                    ${avatarThumb}
+                    <div class="min-w-0">
+                      <div class="font-semibold text-sm text-white truncate">${escapeHtml(alias || repoKey)}</div>
+                      ${alias ? `<div class="text-[11px] font-mono text-zinc-400 truncate" dir="ltr">${escapeHtml(repoKey)}</div>` : ''}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-unlink-repo="${escapeAttr(repoKey)}"
+                    title="הסר שיוך מאגר זה"
+                    aria-label="הסר שיוך מאגר זה"
+                    class="glass-btn w-8 h-8 min-h-0 rounded-full flex items-center justify-center text-rose-400 hover:bg-rose-500/15 shrink-0 cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+
+        bodyEl.querySelectorAll('[data-unlink-repo]').forEach(btn => {
+          btn.onclick = () => {
+            const keyToRemove = btn.getAttribute('data-unlink-repo');
+            if (!keyToRemove) return;
+            unlinkRepoFromUserEntity(entityId, keyToRemove);
+            renderLinkedList();
+          };
+        });
+      };
+
+      openModal({
+        title: `מאגרים משויכים — ${entity.name}`,
+        bodyHtml: `<div id="user-linked-repos-modal-body"></div>`,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">סגור</button>
+        `
+      });
+
+      renderLinkedList();
+    }
+
     function deleteUserEntity(entityId) {
       const target = state.userEntities.find(u => u.id === entityId);
       if (!target) return;
@@ -2015,30 +2173,6 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
                </svg>
              </div>`;
 
-        const linkedBadgesHtml = linkedReposList.length
-          ? `<div class="flex flex-wrap items-center gap-1.5 mt-2">
-              ${linkedReposList.map(repoKey => `
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 max-w-full">
-                  <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                  </svg>
-                  <span class="truncate" dir="auto">${escapeHtml(getRepoDisplayLabel(repoKey))}</span>
-                  <button
-                    type="button"
-                    onclick="unlinkRepoFromUserEntity('${escapeAttr(u.id)}', '${escapeAttr(repoKey)}')"
-                    title="הסר שיוך מאגר זה"
-                    aria-label="הסר שיוך מאגר זה"
-                    class="text-emerald-200/80 hover:text-white transition-colors shrink-0 cursor-pointer"
-                  >
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </span>
-              `).join('')}
-            </div>`
-          : '';
-
         return `
         <div class="content-surface rounded-2xl p-4 flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
@@ -2046,10 +2180,31 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
             <div class="min-w-0">
               <div class="font-bold text-sm text-white truncate">${escapeHtml(u.name)}</div>
               <div class="text-xs font-mono text-sky-300 truncate mt-1" dir="ltr">${escapeHtml(u.id)}</div>
-              ${linkedBadgesHtml}
             </div>
           </div>
           <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onclick="openUserLinkedReposModal('${escapeAttr(u.id)}')"
+              title="מאגרים משויכים (${linkedReposList.length})"
+              aria-label="מאגרים משויכים"
+              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center ${linkedReposList.length ? 'text-emerald-300' : 'text-zinc-300'} hover:text-white shrink-0 cursor-pointer relative"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onclick="openEditUserNameModal('${escapeAttr(u.id)}')"
+              title="ערוך שם משתמש"
+              aria-label="ערוך שם משתמש"
+              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center text-zinc-300 hover:text-white shrink-0 cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+              </svg>
+            </button>
             <button
               type="button"
               onclick="openUserAvatarModal('${escapeAttr(u.id)}')"
@@ -3944,6 +4099,26 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       return null;
     }
 
+    function wakeRepoPairCard(baseSlug) {
+      if (!baseSlug) return;
+      state.revealedPairs[baseSlug] = true;
+      const overlay = document.getElementById(`pair-blur-overlay-${baseSlug}`);
+      const content = document.getElementById(`pair-blur-content-${baseSlug}`);
+      if (overlay) {
+        overlay.classList.add('opacity-0', 'scale-95', 'pointer-events-none');
+        setTimeout(() => overlay.remove(), 260);
+      }
+      if (content) {
+        content.classList.remove('blur-md', 'opacity-45', 'pointer-events-none', 'select-none');
+      }
+    }
+
+    function blurRepoPairCard(baseSlug) {
+      if (!baseSlug || !state.config.repoAliases?.[baseSlug]) return;
+      delete state.revealedPairs[baseSlug];
+      renderRepositoriesList();
+    }
+
     function renderRepositoriesList() {
       const container = document.getElementById('repos-container');
       if (!container) return;
@@ -4040,32 +4215,32 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         const cardRadius = insidePair ? 'rounded-[20px]' : 'rounded-3xl';
 
         return `
-          <article class="${cardSurfaceClass} ${cardRadius} ${isCompactGrid ? 'p-4' : 'p-5'} flex flex-col justify-between gap-3.5 min-w-0">
-            <div class="flex items-start justify-between gap-2.5">
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+          <article class="${cardSurfaceClass} ${cardRadius} ${isCompactGrid ? 'p-4 sm:p-5' : 'p-5 sm:p-6'} flex flex-col justify-between gap-4 sm:gap-5 min-w-0">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 space-y-1">
+                <div class="flex flex-wrap items-center gap-2 mb-2">
                   ${visibilityBadge}
                   ${roleBadge}
                   ${pagesBadge}
                 </div>
                 ${alias ? `
-                  <h3 class="font-bold text-white ${isCompactGrid ? 'text-sm' : 'text-base'} truncate">
+                  <h3 class="font-bold text-white ${isCompactGrid ? 'text-sm' : 'text-base'} truncate leading-snug">
                     <a href="${repo.html_url}" target="_blank" rel="noopener" class="hover:text-sky-300 transition-colors">${escapeHtml(alias)}</a>
                   </h3>
-                  <p class="text-xs font-mono text-zinc-400 truncate mt-0.5" dir="ltr">
+                  <p class="text-xs font-mono text-zinc-400 truncate mt-1" dir="ltr">
                     <a href="${repo.html_url}" target="_blank" rel="noopener" class="hover:text-zinc-200 transition-colors">${escapeHtml(repo.name)}</a>
                   </p>
                 ` : `
-                  <h3 class="font-bold text-white ${isCompactGrid ? 'text-sm' : 'text-base'} truncate" dir="ltr">
+                  <h3 class="font-bold text-white ${isCompactGrid ? 'text-sm' : 'text-base'} truncate leading-snug" dir="ltr">
                     <a href="${repo.html_url}" target="_blank" rel="noopener" class="hover:text-sky-300 transition-colors">${escapeHtml(repo.name)}</a>
                   </h3>
                 `}
               </div>
-              ${isCompactGrid ? '' : `<span class="text-[11px] font-mono text-zinc-500 shrink-0" dir="ltr">${new Date(repo.updated_at).toLocaleDateString('he-IL')}</span>`}
+              ${isCompactGrid ? '' : `<span class="text-[11px] font-mono text-zinc-500 shrink-0 pt-0.5" dir="ltr">${new Date(repo.updated_at).toLocaleDateString('he-IL')}</span>`}
             </div>
 
-            <div class="flex items-center justify-between pt-2 border-t border-white/10">
-              <div class="glass-toolbar-group">
+            <div class="flex items-center justify-between gap-3 pt-3.5 mt-1 border-t border-white/10">
+              <div class="glass-toolbar-group !gap-1.5 !p-1.5">
                 ${!repo.private ? `
                   <button
                     type="button"
@@ -4168,6 +4343,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           const feRepo = repoByName.get(feName);
           const beRepo = repoByName.get(beName);
           const pairAlias = state.config.repoAliases?.[baseSlug] || '';
+          const pairAvatar = state.config.repoAvatars?.[baseSlug] || '';
 
           const pairCreatedTimestamps = [feRepo?.created_at, beRepo?.created_at]
             .filter(Boolean)
@@ -4196,62 +4372,155 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
             'col-span-1 md:col-span-2';
 
           const innerGridClass = cols === 1
-            ? 'grid grid-cols-1 gap-3'
-            : 'grid grid-cols-1 md:grid-cols-2 gap-3';
+            ? 'grid grid-cols-1 gap-4'
+            : 'grid grid-cols-1 md:grid-cols-2 gap-4';
+
+          const isBlurredPair = Boolean(pairAlias && !state.revealedPairs[baseSlug]);
+
+          const pairAvatarHtml = pairAvatar
+            ? `<div class="relative w-7 h-7 rounded-full overflow-hidden border border-white/25 bg-white/5 shrink-0">
+                 <img
+                   src="${escapeAttr(pairAvatar)}"
+                   alt="${escapeAttr(pairAlias || baseSlug)}"
+                   onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"
+                   class="w-full h-full object-cover"
+                 />
+                 <canvas width="36" height="36" style="display:none" class="pair-mini-sphere w-full h-full rounded-full"></canvas>
+               </div>`
+            : `<canvas width="36" height="36" class="pair-mini-sphere w-4 h-4 rounded-full shrink-0"></canvas>`;
+
+          const pairBlurOverlayAvatarHtml = pairAvatar
+            ? `<div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border-2 border-white/35 bg-white/10 shadow-[0_8px_24px_rgba(0,0,0,0.65)] shrink-0">
+                 <img
+                   src="${escapeAttr(pairAvatar)}"
+                   alt="${escapeAttr(pairAlias)}"
+                   onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                   class="w-full h-full object-cover"
+                 />
+                 <div style="display:none" class="w-full h-full items-center justify-center bg-gradient-to-br from-sky-400/25 via-white/10 to-transparent">
+                   <span class="w-4 h-4 rounded-full bg-sky-400 shadow-[0_0_14px_rgba(56,189,248,0.95)]"></span>
+                 </div>
+               </div>`
+            : `<div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-white/25 bg-white/10 flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.55)] shrink-0">
+                 <span class="w-4 h-4 rounded-full bg-sky-400 shadow-[0_0_14px_rgba(56,189,248,0.95)]"></span>
+               </div>`;
+
+          const pairAssignedUsersAvatarsHtml = assignedPairUsers.length
+            ? `<div class="flex items-center justify-center -space-x-2 space-x-reverse pt-0.5">
+                ${assignedPairUsers.map(u => u.avatarUrl
+                  ? `<div title="${escapeAttr(u.name)}" class="relative w-7 h-7 rounded-full overflow-hidden border-2 border-[#0e1017] bg-white/10 shadow-md shrink-0">
+                       <img
+                         src="${escapeAttr(u.avatarUrl)}"
+                         alt="${escapeAttr(u.name)}"
+                         onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                         class="w-full h-full object-cover"
+                       />
+                       <div style="display:none" class="w-full h-full items-center justify-center bg-gradient-to-br from-white/25 via-sky-400/20 to-white/5 text-white/85">
+                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                           <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                         </svg>
+                       </div>
+                     </div>`
+                  : `<div title="${escapeAttr(u.name)}" class="w-7 h-7 rounded-full border-2 border-[#0e1017] bg-gradient-to-br from-white/25 via-sky-400/20 to-white/5 flex items-center justify-center text-white/85 shadow-md shrink-0">
+                       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                         <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                       </svg>
+                     </div>`
+                ).join('')}
+              </div>`
+            : '';
 
           blocks.push(`
-            <div class="repo-pair-shell ${spanClass}">
-              <div class="flex items-center justify-between gap-2 px-3 pb-2.5 min-w-0">
-                <div class="flex items-center gap-2 min-w-0 flex-wrap">
-                  <canvas width="36" height="36" class="pair-mini-sphere w-4 h-4 rounded-full shrink-0"></canvas>
-                  ${pairAlias
-                    ? `<span class="text-sm font-bold text-white truncate">${escapeHtml(pairAlias)}</span><span class="text-xs font-mono text-zinc-400 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`
-                    : `<span class="text-sm font-mono font-semibold text-zinc-200 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`}
-                  ${assignedPairUsers.map(u => `
-                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 truncate shrink-0">${escapeHtml(u.name)}</span>
-                  `).join('')}
+            <div class="repo-pair-shell ${spanClass} overflow-hidden">
+              <div id="pair-blur-content-${escapeAttr(baseSlug)}" class="transition-all duration-300 ${isBlurredPair ? 'blur-md opacity-45 pointer-events-none select-none' : ''}">
+                <div class="flex items-center justify-between gap-3 px-3.5 pb-3.5 min-w-0">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    ${pairAvatarHtml}
+                    ${pairAlias
+                      ? `<span class="text-sm font-bold text-white truncate">${escapeHtml(pairAlias)}</span><span class="text-xs font-mono text-zinc-400 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`
+                      : `<span class="text-sm font-mono font-semibold text-zinc-200 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`}
+                  </div>
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onclick="openPairAvatarModal('${escapeAttr(baseSlug)}')"
+                      title="עדכן אוואטר לזוג (קישור)"
+                      aria-label="עדכן אוואטר לזוג"
+                      class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center ${pairAvatar ? 'text-emerald-300' : 'text-zinc-300 hover:text-white'} shrink-0 cursor-pointer"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                        <circle cx="8.5" cy="10" r="1.5" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 16l-5-5-4 4-2.5-2.5L3 19" />
+                      </svg>
+                    </button>
+                    ${pairAlias ? `
+                      <button
+                        type="button"
+                        onclick="blurRepoPairCard('${escapeAttr(baseSlug)}')"
+                        title="החזר למצב טשטוש"
+                        aria-label="החזר למצב טשטוש"
+                        class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center text-sky-300 hover:text-white shrink-0 cursor-pointer"
+                      >
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                        </svg>
+                      </button>
+                    ` : ''}
+                    <button
+                      type="button"
+                      onclick="openAssignUserToPairModal('${escapeAttr(baseSlug)}')"
+                      title="${assignedPairUsers.length ? `משויך למשתמשים: ${escapeAttr(assignedNamesTitle)}` : 'שיוך משתמשים לזוג'}"
+                      aria-label="שיוך משתמשים לזוג"
+                      class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center ${assignedPairUsers.length ? 'text-emerald-300' : 'text-zinc-300 hover:text-white'} shrink-0 cursor-pointer"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onclick="openPairCreatedModal('${escapeAttr(baseSlug)}', '${escapeAttr(exactPairTimestamp)}', '${escapeAttr(exactPairUnix)}')"
+                      title="מועד יצירת הזוג"
+                      aria-label="מועד יצירת הזוג"
+                      class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center text-sky-300/90 hover:text-white shrink-0 cursor-pointer"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="9" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onclick="refreshRepoPair('${escapeAttr(baseSlug)}', this)"
+                      title="רענן זוג מאגרים זה בלבד"
+                      aria-label="רענן זוג מאגרים"
+                      class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center text-zinc-300 hover:text-white shrink-0 cursor-pointer"
+                    >
+                      <svg class="w-3.5 h-3.5 transition-transform duration-500" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onclick="openAssignUserToPairModal('${escapeAttr(baseSlug)}')"
-                    title="${assignedPairUsers.length ? `משויך למשתמשים: ${escapeAttr(assignedNamesTitle)}` : 'שיוך משתמשים לזוג'}"
-                    aria-label="שיוך משתמשים לזוג"
-                    class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center ${assignedPairUsers.length ? 'text-emerald-300' : 'text-zinc-300 hover:text-white'} shrink-0 cursor-pointer"
-                  >
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    onclick="openPairCreatedModal('${escapeAttr(baseSlug)}', '${escapeAttr(exactPairTimestamp)}', '${escapeAttr(exactPairUnix)}')"
-                    title="מועד יצירת הזוג"
-                    aria-label="מועד יצירת הזוג"
-                    class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center text-sky-300/90 hover:text-white shrink-0 cursor-pointer"
-                  >
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <circle cx="12" cy="12" r="9" />
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    onclick="refreshRepoPair('${escapeAttr(baseSlug)}', this)"
-                    title="רענן זוג מאגרים זה בלבד"
-                    aria-label="רענן זוג מאגרים"
-                    class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center text-zinc-300 hover:text-white shrink-0 cursor-pointer"
-                  >
-                    <svg class="w-3.5 h-3.5 transition-transform duration-500" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                  </button>
+                <div class="${innerGridClass}">
+                  ${renderSingleRepoCard(feRepo, true)}
+                  ${renderSingleRepoCard(beRepo, true)}
                 </div>
               </div>
-              <div class="${innerGridClass}">
-                ${renderSingleRepoCard(feRepo, true)}
-                ${renderSingleRepoCard(beRepo, true)}
-              </div>
+              ${isBlurredPair ? `
+                <div id="pair-blur-overlay-${escapeAttr(baseSlug)}" class="absolute inset-0 z-10 flex items-center justify-center rounded-[28px] bg-black/25 backdrop-blur-md transition-all duration-300">
+                  <button
+                    type="button"
+                    onclick="wakeRepoPairCard('${escapeAttr(baseSlug)}')"
+                    class="liquid-glass px-7 py-5 rounded-3xl text-sm sm:text-base font-bold text-white shadow-2xl hover:scale-105 active:scale-95 transition-transform cursor-pointer flex flex-col items-center justify-center gap-3 text-center"
+                  >
+                    ${pairBlurOverlayAvatarHtml}
+                    <span>${escapeHtml(pairAlias)}</span>
+                    ${pairAssignedUsersAvatarsHtml}
+                  </button>
+                </div>
+              ` : ''}
             </div>
           `);
         } else {
@@ -4628,9 +4897,57 @@ ${vaultBlock}
         if (!state.config.repoAliases) state.config.repoAliases = {};
         if (val) {
           state.config.repoAliases[targetKey] = val;
+          delete state.revealedPairs[targetKey];
         } else {
           delete state.config.repoAliases[targetKey];
           delete state.config.repoAliases[repoName];
+          delete state.revealedPairs[targetKey];
+        }
+        renderRepositoriesList();
+        closeModal();
+        await saveStudioConfig(true);
+      };
+    }
+
+    function openPairAvatarModal(baseSlug) {
+      if (!baseSlug) return;
+      const label = state.config.repoAliases?.[baseSlug] || baseSlug;
+      const currentAvatar = state.config.repoAvatars?.[baseSlug] || '';
+
+      openModal({
+        title: `אוואטר לזוג — ${label}`,
+        bodyHtml: `
+          <div class="space-y-3">
+            <p class="text-xs text-zinc-400">הדבק קישור ישיר לתמונה (<span class="font-mono text-zinc-200" dir="ltr">https://...</span>) עבור הזוג <span class="font-mono text-sky-300" dir="ltr">${escapeHtml(baseSlug)}</span>, או השאר ריק להסרה.</p>
+            <input
+              id="pair-avatar-modal-input"
+              type="url"
+              dir="ltr"
+              value="${escapeAttr(currentAvatar)}"
+              placeholder="https://example.com/pair-avatar.png"
+              class="glass-input w-full rounded-2xl px-4 py-2.5 text-xs font-mono"
+            />
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+          <button type="button" id="save-pair-avatar-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור אוואטר</button>
+        `
+      });
+
+      setTimeout(() => document.getElementById('pair-avatar-modal-input')?.focus(), 80);
+
+      document.getElementById('save-pair-avatar-btn').onclick = async () => {
+        const val = (document.getElementById('pair-avatar-modal-input')?.value || '').trim();
+        if (val && !/^https?:\/\/\S+$/i.test(val)) {
+          showToast('יש להזין קישור תקין המתחיל ב-http:// או https://', 'error');
+          return;
+        }
+        if (!state.config.repoAvatars) state.config.repoAvatars = {};
+        if (val) {
+          state.config.repoAvatars[baseSlug] = val;
+        } else {
+          delete state.config.repoAvatars[baseSlug];
         }
         renderRepositoriesList();
         closeModal();

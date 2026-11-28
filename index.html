@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050507" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AutoGit</title>
+  <title>AutoGit/title>
   <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
   <link id="dynamic-manifest" rel="manifest" href="" />
@@ -4720,400 +4720,170 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
     /**
      * ============================================================================
-     * 6. SETTINGS, PALETTE, AUTHENTICATION & STUDIO CONFIG SYNC
+     * 5. GITHUB REST API & CLOUDFLARE WORKER HELPERS (MOBILE / CELLULAR RESILIENT)
      * ============================================================================
      */
-    function utf8ToBase64(str) {
-      const bytes = new TextEncoder().encode(str);
-      let bin = '';
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      return btoa(bin);
+    function sanitizeAuthToken(raw) {
+      return String(raw || '')
+        .replace(/[\u200B-\u200D\uFEFF\s]/g, '')
+        .trim();
     }
 
-    function base64ToUtf8(b64) {
-      const clean = String(b64 || '').replace(/\s+/g, '');
-      const bin = atob(clean);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      return new TextDecoder().decode(bytes);
-    }
-
-    function togglePatLockPlaceholder() {
-      const inp = document.getElementById('pat-input');
-      const lock = document.getElementById('pat-lock-placeholder');
-      if (inp && lock) lock.classList.toggle('opacity-0', inp.value.length > 0);
-    }
-
-    function toggleAppPassLockPlaceholder() {
-      const inp = document.getElementById('app-password-input');
-      const lock = document.getElementById('app-pass-lock-placeholder');
-      if (inp && lock) lock.classList.toggle('opacity-0', inp.value.length > 0);
-    }
-
-    function triggerHapticTick() {
+    function getStoredPat() {
       try {
-        if (navigator.vibrate) navigator.vibrate(8);
+        const local = localStorage.getItem(STORAGE_PAT_KEY);
+        if (local) return sanitizeAuthToken(local);
+      } catch (_) {}
+      try {
+        const sess = sessionStorage.getItem(STORAGE_PAT_KEY);
+        if (sess) return sanitizeAuthToken(sess);
+      } catch (_) {}
+      return '';
+    }
+
+    function setStoredPat(token) {
+      const clean = sanitizeAuthToken(token);
+      try {
+        if (clean) localStorage.setItem(STORAGE_PAT_KEY, clean);
+        else localStorage.removeItem(STORAGE_PAT_KEY);
+      } catch (_) {}
+      try {
+        if (clean) sessionStorage.setItem(STORAGE_PAT_KEY, clean);
+        else sessionStorage.removeItem(STORAGE_PAT_KEY);
       } catch (_) {}
     }
 
-    function setRefreshIconSpinning(btn, isSpinning) {
-      if (!btn) return;
-      const svg = btn.querySelector('svg');
-      if (svg) svg.classList.toggle('animate-spin', Boolean(isSpinning));
-      btn.disabled = Boolean(isSpinning);
+    async function fetchWithMobileRetry(url, fetchOptions = {}, maxRetries = 2, timeoutMs = 15000) {
+      let lastErr = null;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timerId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        try {
+          const res = await fetch(url, {
+            ...fetchOptions,
+            ...(controller ? { signal: controller.signal } : {})
+          });
+          if (timerId) clearTimeout(timerId);
+          return res;
+        } catch (err) {
+          if (timerId) clearTimeout(timerId);
+          lastErr = err;
+          const isAbort = err && err.name === 'AbortError';
+          if (attempt < maxRetries) {
+            await new Promise(r => setTimeout(r, 450 * (attempt + 1)));
+            continue;
+          }
+          if (isAbort) {
+            throw new Error('תם הזמן הקצוב לחיבור ברשת הסלולרית — בדוק קליטת אינטרנט ונסה שוב');
+          }
+          throw new Error('שגיאת תקשורת ברשת הסלולרית (Failed to fetch) — בדוק חיבור נתונים סלולריים או VPN/חוסם תוכן');
+        }
+      }
+      throw lastErr || new Error('Network request failed');
     }
 
-    function updateGlassTransparency(val, shouldQueueSave = false) {
-      const num = Math.max(0, Math.min(1, parseFloat(val)));
-      if (!Number.isFinite(num)) return;
-      state.config.glassTransparency = num;
-      document.documentElement.style.setProperty('--lg-transparency', String(num));
-      const label = document.getElementById('glass-transparency-label');
-      const slider = document.getElementById('glass-transparency-slider');
-      if (label) label.textContent = `${Math.round(num * 100)}%`;
-      if (slider && Number(slider.value) !== num) slider.value = String(num);
-      if (shouldQueueSave && state.user) queueStudioConfigSave(false);
-    }
+    async function ghFetch(path, options = {}, customPat = null) {
+      const token = sanitizeAuthToken(customPat || state.pat || getStoredPat());
+      const url = path.startsWith('http') ? path : `https://api.github.com${path}`;
+      const start = performance.now();
 
-    function getConfigPaletteForMode(mode) {
-      if (!state.config.customPalettes) {
-        state.config.customPalettes = {};
-      }
-      if (mode === 'ready' && Array.isArray(state.config.readyPalette) && state.config.readyPalette.length >= 5) {
-        state.config.customPalettes.ready = [...state.config.readyPalette.slice(0, 5)];
-      }
-      const raw = state.config.customPalettes[mode];
-      if (Array.isArray(raw) && raw.length >= 5) {
-        return raw.slice(0, 5);
-      }
-      const fallback = [...(DEFAULT_PALETTES[mode] || DEFAULT_PALETTES.ready)];
-      state.config.customPalettes[mode] = [...fallback];
-      if (mode === 'ready') state.config.readyPalette = [...fallback];
-      return fallback;
-    }
-
-    function renderPaletteStopsUI() {
-      const container = document.getElementById('palette-stops-container');
-      const mode = state.settingsPaletteMode || 'ready';
-      document.querySelectorAll('.palette-mode-btn').forEach(btn => {
-        const active = btn.dataset.paletteMode === mode;
-        btn.className = active
-          ? 'palette-mode-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-white/15 text-white border border-sky-400/40 cursor-pointer'
-          : 'palette-mode-btn px-3 py-1 rounded-full text-[11px] font-medium bg-white/[0.04] text-zinc-400 border border-white/10 hover:text-white cursor-pointer';
-      });
-      if (!container) return;
-      const stops = getConfigPaletteForMode(mode);
-      container.innerHTML = stops.map((hex, idx) => `
-        <label class="flex flex-col items-center gap-1.5 p-2 rounded-2xl bg-white/[0.04] border border-white/10 cursor-pointer">
-          <input
-            type="color"
-            value="${escapeAttr(hex)}"
-            oninput="updatePaletteStop(${idx}, this.value)"
-            class="w-8 h-8 rounded-full border-0 bg-transparent cursor-pointer"
-          />
-          <span class="text-[10px] font-mono text-zinc-400 uppercase" dir="ltr">${escapeHtml(hex)}</span>
-        </label>
-      `).join('');
-    }
-
-    function selectSettingsPaletteMode(mode) {
-      state.settingsPaletteMode = mode;
-      renderPaletteStopsUI();
-    }
-
-    function updatePaletteStop(index, newHex) {
-      const mode = state.settingsPaletteMode || 'ready';
-      const palette = [...getConfigPaletteForMode(mode)];
-      palette[index] = newHex;
-      state.config.customPalettes[mode] = palette;
-      if (mode === 'ready') {
-        state.config.readyPalette = [...palette];
-      }
-      if (state.sphereMode === mode) {
-        sphereAnim.targetColors = palette.map(hexToRgb);
-      }
-      setUsersSphereNeutral();
-      renderPaletteStopsUI();
-      if (state.user) queueStudioConfigSave(false);
-    }
-
-    function resetPaletteToDefault() {
-      const mode = state.settingsPaletteMode || 'ready';
-      const def = [...(DEFAULT_PALETTES[mode] || DEFAULT_PALETTES.ready)];
-      state.config.customPalettes[mode] = [...def];
-      if (mode === 'ready') {
-        state.config.readyPalette = [...def];
-      }
-      if (state.sphereMode === mode) {
-        sphereAnim.targetColors = def.map(hexToRgb);
-      }
-      setUsersSphereNeutral();
-      renderPaletteStopsUI();
-      if (state.user) queueStudioConfigSave(true);
-    }
-
-    function queueStudioConfigSave(shouldNotify = false) {
-      if (shouldNotify) state.configSaveNotifyQueued = true;
-      if (state.configSaveDebounceTimer) {
-        clearTimeout(state.configSaveDebounceTimer);
-      }
-      state.configSaveDebounceTimer = setTimeout(() => {
-        state.configSaveDebounceTimer = null;
-        const notify = state.configSaveNotifyQueued;
-        state.configSaveNotifyQueued = false;
-        saveStudioConfig(notify);
-      }, 320);
-    }
-
-    async function saveStudioConfig(shouldNotify = false) {
-      if (!state.user) return;
-      if (state.configSaveInFlight) {
-        state.configSavePending = true;
-        if (shouldNotify) state.configSaveNotifyQueued = true;
-        return;
-      }
-
-      state.configSaveInFlight = true;
-      const owner = state.user.login;
-      const targetRepo = state.activeConfigRepo || STUDIO_BACKEND_REPO;
-
-      const workerInput = document.getElementById('setting-worker-url');
-      const beTplInput = document.getElementById('setting-backend-template');
-      const feTplInput = document.getElementById('setting-frontend-template');
-      if (workerInput && workerInput.value.trim()) state.config.workerUrl = workerInput.value.trim();
-      if (beTplInput && beTplInput.value.trim()) state.config.backendTemplateRepo = beTplInput.value.trim();
-      if (feTplInput && feTplInput.value.trim()) state.config.frontendTemplateRepo = feTplInput.value.trim();
-
-      const safeEntities = Array.isArray(state.userEntities)
-        ? state.userEntities
-            .filter(u => u && typeof u.id === 'string' && typeof u.name === 'string')
-            .map(normalizeUserEntity)
-        : (Array.isArray(state.config.userEntities) ? state.config.userEntities.map(normalizeUserEntity) : []);
-
-      const usersMap = {};
-      for (const u of safeEntities) {
-        usersMap[u.id] = u.name;
-      }
-
-      const payload = {
-        ...state.config,
-        users: usersMap,
-        userEntities: safeEntities,
-        updatedAt: new Date().toISOString()
+      const headers = {
+        'Accept': 'application/vnd.github+json',
+        ...(options.headers || {})
       };
+      if (token) headers['Authorization'] = `token ${token}`;
 
+      const res = await fetchWithMobileRetry(url, { cache: 'no-store', ...options, headers }, 2, 16000);
+      const durationMs = Math.round(performance.now() - start);
+      const remaining = res.headers.get('x-ratelimit-remaining');
+      if (remaining !== null) state.rateLimitRemaining = remaining;
+
+      let data = null;
+      const text = await res.text();
       try {
-        let res;
-        try {
-          res = await pushFileToRepo(
-            owner,
-            targetRepo,
-            STUDIO_CONFIG_PATH,
-            JSON.stringify(payload, null, 2),
-            'Sync AutoGit Studio configuration & user entities',
-            state.configSha
-          );
-        } catch (err) {
-          if (err.status === 409 || err.status === 422) {
-            const latestFile = await ghFetch(`/repos/${owner}/${targetRepo}/contents/${STUDIO_CONFIG_PATH}`);
-            state.configSha = latestFile?.sha || null;
-            res = await pushFileToRepo(
-              owner,
-              targetRepo,
-              STUDIO_CONFIG_PATH,
-              JSON.stringify(payload, null, 2),
-              'Sync AutoGit Studio configuration & user entities (retry)',
-              state.configSha
-            );
-          } else {
-            throw err;
-          }
-        }
-
-        if (res?.content?.sha) state.configSha = res.content.sha;
-        const latestRuntimeEntities = Array.isArray(state.userEntities)
-          ? state.userEntities.map(normalizeUserEntity)
-          : safeEntities;
-        const latestUsersMap = {};
-        for (const u of latestRuntimeEntities) {
-          latestUsersMap[u.id] = u.name;
-        }
-        state.userEntities = latestRuntimeEntities;
-        state.config = {
-          ...state.config,
-          ...payload,
-          users: latestUsersMap,
-          userEntities: latestRuntimeEntities
-        };
-        if (shouldNotify) {
-          showToast('ההגדרות והישויות נשמרו וסונכרנו לענן', 'success');
-        }
-      } catch (err) {
-        if (shouldNotify) {
-          showToast(`שגיאה בשמירת הגדרות: ${err.message}`, 'error');
-        }
-      } finally {
-        state.configSaveInFlight = false;
-        if (state.configSavePending) {
-          state.configSavePending = false;
-          const nextNotify = state.configSaveNotifyQueued;
-          state.configSaveNotifyQueued = false;
-          saveStudioConfig(nextNotify);
-        }
+        data = text ? JSON.parse(text) : null;
+      } catch (_) {
+        data = text;
       }
+
+      addLog({
+        level: res.ok ? 'info' : 'error',
+        source: 'GITHUB_API',
+        action: `${options.method || 'GET'} ${path}`,
+        status: res.status,
+        durationMs,
+        details: res.ok ? '' : (data?.message || text.slice(0, 180))
+      });
+
+      if (!res.ok) {
+        const err = new Error(data?.message || `GitHub HTTP ${res.status}`);
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      return data;
     }
 
-    async function checkWorkerAndAppHealth() {
-      const workerResEl = document.getElementById('health-worker-result');
-      const appResEl = document.getElementById('health-ghapp-result');
-      const beTplEl = document.getElementById('status-be-template');
-      const feTplEl = document.getElementById('status-fe-template');
-      const statusDot = document.getElementById('worker-status-dot');
-
-      try {
-        const ping = await workerFetch('/ping');
-        if (workerResEl) {
-          workerResEl.textContent = `OK (${ping?.status || 'online'})`;
-          workerResEl.className = 'font-mono text-emerald-300';
-        }
-        if (statusDot) statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
-      } catch (err) {
-        if (workerResEl) {
-          workerResEl.textContent = `ERROR: ${err.message}`;
-          workerResEl.className = 'font-mono text-rose-400';
-        }
-        if (statusDot) statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-500';
-      }
-
-      if (state.user) {
-        const owner = state.user.login;
-        try {
-          const appStatus = await workerFetch(`/gh-app-status/${owner}`);
-          if (appResEl) {
-            appResEl.textContent = appStatus.installed
-              ? `מותקן (ID: ${appStatus.installationId})`
-              : 'לא מותקן בחשבון';
-            appResEl.className = appStatus.installed ? 'font-mono text-emerald-300' : 'font-mono text-amber-300';
-          }
-        } catch (err) {
-          if (appResEl) {
-            appResEl.textContent = `שגיאה: ${err.message}`;
-            appResEl.className = 'font-mono text-rose-400';
-          }
-        }
-
-        const beName = (document.getElementById('setting-backend-template')?.value || state.config.backendTemplateRepo || '_Template_Backend').trim();
-        const feName = (document.getElementById('setting-frontend-template')?.value || state.config.frontendTemplateRepo || '_Template_Frontend').trim();
-
-        for (const [repoName, el] of [[beName, beTplEl], [feName, feTplEl]]) {
-          if (!el) continue;
-          try {
-            const info = await ghFetch(`/repos/${owner}/${repoName}`);
-            el.textContent = `זמין (${info.default_branch || 'main'})`;
-            el.className = 'font-mono text-emerald-300';
-          } catch (_) {
-            el.textContent = `לא נמצא (${repoName})`;
-            el.className = 'font-mono text-rose-400';
-          }
-        }
-      }
+    async function pushFileToRepo(owner, repo, path, content, message, sha = null) {
+      const body = {
+        message,
+        content: utf8ToBase64(content),
+        branch: 'main'
+      };
+      if (sha) body.sha = sha;
+      return await ghFetch(`/repos/${owner}/${repo}/contents/${path}`, {
+        method: 'PUT',
+        body: JSON.stringify(body)
+      });
     }
 
-    async function hydrateStudioConfigAndDocs() {
-      if (!state.user) return;
-      const owner = state.user.login;
+    async function workerFetch(endpoint, options = {}) {
+      const base = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+      const url = `${base}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
+      const start = performance.now();
 
-      for (const candidateRepo of STUDIO_CONFIG_CANDIDATE_REPOS) {
-        try {
-          const fileData = await ghFetch(`/repos/${owner}/${candidateRepo}/contents/${STUDIO_CONFIG_PATH}`);
-          if (fileData?.content) {
-            state.activeConfigRepo = candidateRepo;
-            state.configSha = fileData.sha || null;
-            const parsed = JSON.parse(base64ToUtf8(fileData.content));
-            state.config = {
-              ...state.config,
-              ...parsed,
-              customPalettes: {
-                ...state.config.customPalettes,
-                ...(parsed.customPalettes || {})
-              }
-            };
-            const loadedEntities = Array.isArray(parsed.userEntities) ? parsed.userEntities.map(normalizeUserEntity) : [];
-            if (!loadedEntities.length && parsed.users && typeof parsed.users === 'object') {
-              for (const [id, name] of Object.entries(parsed.users)) {
-                loadedEntities.push(normalizeUserEntity({ id, name }));
-              }
-            }
-            state.userEntities = loadedEntities;
-            break;
-          }
-        } catch (_) {}
+      const reqHeaders = { ...(options.headers || {}) };
+      if (options.body && !reqHeaders['Content-Type']) {
+        reqHeaders['Content-Type'] = 'application/json';
       }
 
-      const workerInput = document.getElementById('setting-worker-url');
-      const beTplInput = document.getElementById('setting-backend-template');
-      const feTplInput = document.getElementById('setting-frontend-template');
-      if (workerInput) workerInput.value = state.config.workerUrl || DEFAULT_WORKER_URL;
-      if (beTplInput) beTplInput.value = state.config.backendTemplateRepo || '_Template_Backend';
-      if (feTplInput) feTplInput.value = state.config.frontendTemplateRepo || '_Template_Frontend';
+      const res = await fetchWithMobileRetry(url, {
+        cache: 'no-store',
+        ...options,
+        headers: reqHeaders
+      }, 2, 16000);
 
-      updateGlassTransparency(state.config.glassTransparency ?? 0.42, false);
-      renderPaletteStopsUI();
-      setUsersSphereNeutral();
-      renderUserEntities();
-      renderGifSourceSelector();
-
+      const durationMs = Math.round(performance.now() - start);
+      const cfRay = res.headers.get('cf-ray') || null;
+      const text = await res.text();
+      let data = null;
       try {
-        const readmeFile = await ghFetch(`/repos/${owner}/${state.activeConfigRepo || STUDIO_BACKEND_REPO}/contents/README.md`);
-        if (readmeFile?.content) {
-          state.readmeSha = readmeFile.sha || null;
-          state.readmeContent = base64ToUtf8(readmeFile.content);
-          renderDocsMarkdown();
-        }
-      } catch (_) {}
-    }
-
-    async function authenticateWithPat(rawPat) {
-      const cleanPat = String(rawPat || '').trim();
-      if (!cleanPat) return;
-      try {
-        const userInfo = await ghFetch('/user', {}, cleanPat);
-        state.pat = cleanPat;
-        state.user = userInfo;
-        localStorage.setItem(STORAGE_PAT_KEY, cleanPat);
-
-        const avatarImg = document.getElementById('dock-avatar-img');
-        const avatarFallback = document.getElementById('dock-avatar-fallback');
-        if (avatarImg && userInfo.avatar_url) {
-          avatarImg.src = userInfo.avatar_url;
-          avatarImg.classList.remove('hidden');
-          if (avatarFallback) avatarFallback.classList.add('hidden');
-        }
-
-        await hydrateStudioConfigAndDocs();
-        setSphereMode('ready');
-      } catch (err) {
-        localStorage.removeItem(STORAGE_PAT_KEY);
-        state.pat = '';
-        state.user = null;
-        setSphereMode('error');
-        showToast(`אימות נכשל: ${err.message}`, 'error');
+        data = text ? JSON.parse(text) : null;
+      } catch (_) {
+        data = text;
       }
+
+      addLog({
+        level: res.ok ? 'info' : 'error',
+        source: 'CF_WORKER',
+        action: `${options.method || 'GET'} ${endpoint}`,
+        status: res.status,
+        durationMs,
+        cfRay: cfRay || data?.cfRay || null,
+        details: res.ok ? '' : (data?.error || data?.message || text.slice(0, 180))
+      });
+
+      if (!res.ok) {
+        throw new Error(data?.error || data?.message || `Worker HTTP ${res.status}`);
+      }
+      return data;
     }
 
-    document.getElementById('pat-pill-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const val = document.getElementById('pat-input')?.value.trim();
-      if (val) authenticateWithPat(val);
-    });
-
-    document.getElementById('provision-pill-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const pass = document.getElementById('app-password-input')?.value || '';
-      if (pass.length >= 4) {
-        provisionFullStackApp(pass);
-      } else {
-        showToast('הזן סיסמה באורך 4 תווים לפחות', 'info');
+    window.addEventListener('online', () => {
+      if (state.pat && !state.user) {
+        authenticateWithPat(state.pat);
+      } else if (state.user && state.activeTab === 'settings') {
+        checkWorkerAndAppHealth();
       }
     });
 
@@ -5129,23 +4899,22 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       setSphereMode('building');
       const bar = document.getElementById('building-progress-bar');
       if (bar) bar.style.width = '28%';
-
       try {
         const owner = state.user.login;
         const slug = `app-${Math.random().toString(36).slice(2, 9)}`;
-        const workerBase = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-        const backendEndpoint = `${workerBase}/${owner}/${slug}_Backend`;
-
-        if (bar) bar.style.width = '64%';
+        const backendRepo = `${slug}_Backend`;
+        const frontendRepo = `${slug}_Frontend`;
+        if (bar) bar.style.width = '58%';
 
         await workerFetch('/gh-provision-template', {
           method: 'POST',
           body: JSON.stringify({
             owner,
             slug,
+            backendRepo,
+            frontendRepo,
             backendTemplateRepo: state.config.backendTemplateRepo || '_Template_Backend',
             frontendTemplateRepo: state.config.frontendTemplateRepo || '_Template_Frontend',
-            backendEndpoint,
             password
           })
         });
@@ -5155,7 +4924,354 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         await loadRepositories(false);
       } catch (err) {
         setSphereMode('error');
-        showToast(`שגיאה ביצירת אפליקציה: ${err.message}`, 'error');
+        showToast(`שגיאה ביצירת האפליקציה: ${err.message}`, 'error');
+      }
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(String(str ?? ''));
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function base64ToUtf8(b64) {
+      const clean = String(b64 || '').replace(/\s+/g, '');
+      const bin = atob(clean);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
+    function setRefreshIconSpinning(btn, spinning) {
+      if (!btn) return;
+      const svg = btn.querySelector('svg');
+      if (svg) svg.classList.toggle('animate-spin', Boolean(spinning));
+      btn.disabled = Boolean(spinning);
+    }
+
+    function togglePatLockPlaceholder() {
+      const inp = document.getElementById('pat-input');
+      const ph = document.getElementById('pat-lock-placeholder');
+      if (!inp || !ph) return;
+      ph.style.opacity = inp.value.length > 0 ? '0' : '1';
+    }
+
+    function toggleAppPassLockPlaceholder() {
+      const inp = document.getElementById('app-password-input');
+      const ph = document.getElementById('app-pass-lock-placeholder');
+      if (!inp || !ph) return;
+      ph.style.opacity = inp.value.length > 0 ? '0' : '1';
+    }
+
+    function triggerHapticTick() {
+      try {
+        if (navigator.vibrate) navigator.vibrate(8);
+      } catch (_) {}
+    }
+
+    function updateGlassTransparency(val, shouldQueueSave = false) {
+      const num = Math.max(0, Math.min(1, Number(val)));
+      if (!Number.isFinite(num)) return;
+      state.config.glassTransparency = num;
+      document.documentElement.style.setProperty('--lg-transparency', String(num));
+      const label = document.getElementById('glass-transparency-label');
+      const slider = document.getElementById('glass-transparency-slider');
+      if (label) label.textContent = `${Math.round(num * 100)}%`;
+      if (slider && Number(slider.value) !== num) slider.value = String(num);
+      if (shouldQueueSave && state.user) queueStudioConfigSave(false);
+    }
+
+    function getConfigPaletteForMode(mode) {
+      const m = mode || 'ready';
+      const custom = state.config.customPalettes?.[m];
+      if (Array.isArray(custom) && custom.length >= 5) return custom.slice(0, 5);
+      if (m === 'ready' && Array.isArray(state.config.readyPalette) && state.config.readyPalette.length >= 5) {
+        return state.config.readyPalette.slice(0, 5);
+      }
+      return [...(DEFAULT_PALETTES[m] || DEFAULT_PALETTES.ready)];
+    }
+
+    function selectSettingsPaletteMode(mode) {
+      state.settingsPaletteMode = mode || 'ready';
+      document.querySelectorAll('.palette-mode-btn').forEach(btn => {
+        const active = btn.dataset.paletteMode === state.settingsPaletteMode;
+        btn.classList.toggle('bg-white/15', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('border-sky-400/40', active);
+        btn.classList.toggle('bg-white/[0.04]', !active);
+        btn.classList.toggle('text-zinc-400', !active);
+        btn.classList.toggle('border-white/10', !active);
+      });
+      renderPaletteStopsUI();
+    }
+
+    function renderPaletteStopsUI() {
+      const container = document.getElementById('palette-stops-container');
+      if (!container) return;
+      const mode = state.settingsPaletteMode || 'ready';
+      const colors = getConfigPaletteForMode(mode);
+      container.innerHTML = colors.map((hex, idx) => `
+        <label class="flex flex-col items-center gap-1.5 p-2 rounded-2xl bg-white/[0.03] border border-white/10 cursor-pointer">
+          <input
+            type="color"
+            value="${escapeAttr(hex)}"
+            oninput="updatePaletteStop(${idx}, this.value)"
+            class="w-9 h-9 rounded-full border-0 bg-transparent cursor-pointer"
+          />
+          <span class="text-[10px] font-mono text-zinc-400" dir="ltr">${escapeHtml(hex)}</span>
+        </label>
+      `).join('');
+    }
+
+    function updatePaletteStop(index, hexValue) {
+      const mode = state.settingsPaletteMode || 'ready';
+      if (!state.config.customPalettes) state.config.customPalettes = { ...DEFAULT_PALETTES };
+      const current = getConfigPaletteForMode(mode);
+      current[index] = hexValue;
+      state.config.customPalettes[mode] = current;
+      if (mode === 'ready') state.config.readyPalette = [...current];
+      if (state.sphereMode === mode) {
+        sphereAnim.targetColors = current.map(hexToRgb);
+      }
+      if (mode === 'initial' || mode === 'awake') {
+        setUsersSphereNeutral();
+      }
+      renderPaletteStopsUI();
+      if (state.user) queueStudioConfigSave(false);
+    }
+
+    function resetPaletteToDefault() {
+      const mode = state.settingsPaletteMode || 'ready';
+      const def = [...(DEFAULT_PALETTES[mode] || DEFAULT_PALETTES.ready)];
+      if (!state.config.customPalettes) state.config.customPalettes = {};
+      state.config.customPalettes[mode] = def;
+      if (mode === 'ready') state.config.readyPalette = [...def];
+      if (state.sphereMode === mode) {
+        sphereAnim.targetColors = def.map(hexToRgb);
+      }
+      renderPaletteStopsUI();
+      if (state.user) queueStudioConfigSave(true);
+    }
+
+    function queueStudioConfigSave(notify = false) {
+      if (notify) state.configSaveNotifyQueued = true;
+      if (state.configSaveDebounceTimer) clearTimeout(state.configSaveDebounceTimer);
+      state.configSaveDebounceTimer = setTimeout(() => {
+        saveStudioConfig(state.configSaveNotifyQueued);
+        state.configSaveNotifyQueued = false;
+      }, 650);
+    }
+
+    async function saveStudioConfig(showNotification = false) {
+      if (!state.user) return;
+      if (state.configSaveInFlight) {
+        state.configSavePending = true;
+        return;
+      }
+      state.configSaveInFlight = true;
+      try {
+        const workerInput = document.getElementById('setting-worker-url');
+        const beInput = document.getElementById('setting-backend-template');
+        const feInput = document.getElementById('setting-frontend-template');
+        if (workerInput && workerInput.value.trim()) state.config.workerUrl = workerInput.value.trim();
+        if (beInput && beInput.value.trim()) state.config.backendTemplateRepo = beInput.value.trim();
+        if (feInput && feInput.value.trim()) state.config.frontendTemplateRepo = feInput.value.trim();
+
+        const owner = state.user.login;
+        const targetRepo = state.activeConfigRepo || STUDIO_BACKEND_REPO;
+        const payload = {
+          ...state.config,
+          updatedAt: new Date().toISOString()
+        };
+        const res = await pushFileToRepo(
+          owner,
+          targetRepo,
+          STUDIO_CONFIG_PATH,
+          JSON.stringify(payload, null, 2),
+          'Sync .studio-config.json via AutoGit Studio',
+          state.configSha
+        );
+        if (res?.content?.sha) state.configSha = res.content.sha;
+        if (showNotification) showToast('ההגדרות נשמרו בהצלחה', 'success');
+      } catch (err) {
+        if (showNotification) showToast(`שגיאה בשמירת הגדרות: ${err.message}`, 'error');
+      } finally {
+        state.configSaveInFlight = false;
+        if (state.configSavePending) {
+          state.configSavePending = false;
+          saveStudioConfig(false);
+        }
+      }
+    }
+
+    async function hydrateStudioConfigAndDocs() {
+      if (!state.user) return;
+      const owner = state.user.login;
+      for (const candidate of STUDIO_CONFIG_CANDIDATE_REPOS) {
+        try {
+          const cfgFile = await ghFetch(`/repos/${owner}/${candidate}/contents/${STUDIO_CONFIG_PATH}`);
+          if (cfgFile?.content) {
+            state.activeConfigRepo = candidate;
+            state.configSha = cfgFile.sha || null;
+            const parsed = JSON.parse(base64ToUtf8(cfgFile.content));
+            if (parsed && typeof parsed === 'object') {
+              state.config = {
+                ...state.config,
+                ...parsed,
+                customPalettes: {
+                  ...state.config.customPalettes,
+                  ...(parsed.customPalettes || {})
+                }
+              };
+              if (!state.configSaveInFlight && !state.configSavePending) {
+                state.userEntities = Array.isArray(parsed.userEntities)
+                  ? parsed.userEntities.map(normalizeUserEntity)
+                  : [];
+              }
+            }
+            break;
+          }
+        } catch (_) {}
+      }
+
+      const workerInput = document.getElementById('setting-worker-url');
+      const beInput = document.getElementById('setting-backend-template');
+      const feInput = document.getElementById('setting-frontend-template');
+      if (workerInput) workerInput.value = state.config.workerUrl || DEFAULT_WORKER_URL;
+      if (beInput) beInput.value = state.config.backendTemplateRepo || '_Template_Backend';
+      if (feInput) feInput.value = state.config.frontendTemplateRepo || '_Template_Frontend';
+
+      updateGlassTransparency(state.config.glassTransparency ?? 0.42, false);
+      renderPaletteStopsUI();
+      setUsersSphereNeutral();
+      renderUserEntities();
+      applyRepoGridCols(state.config.repoGridCols ?? 2, false);
+
+      try {
+        const readmeFile = await ghFetch(`/repos/${owner}/${state.activeConfigRepo}/contents/README.md`);
+        if (readmeFile?.content) {
+          state.readmeSha = readmeFile.sha || null;
+          state.readmeContent = base64ToUtf8(readmeFile.content);
+          renderDocsMarkdown();
+        }
+      } catch (_) {}
+    }
+
+    async function checkWorkerAndAppHealth() {
+      const dot = document.getElementById('worker-status-dot');
+      const wRes = document.getElementById('health-worker-result');
+      const ghRes = document.getElementById('health-ghapp-result');
+      const beRes = document.getElementById('status-be-template');
+      const feRes = document.getElementById('status-fe-template');
+
+      const workerInput = document.getElementById('setting-worker-url');
+      if (workerInput && workerInput.value.trim()) {
+        state.config.workerUrl = workerInput.value.trim();
+      }
+
+      if (wRes) wRes.textContent = 'בודק...';
+      try {
+        const ping = await workerFetch('/ping');
+        if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400';
+        if (wRes) {
+          wRes.textContent = `OK (${ping?.status || 'online'})`;
+          wRes.className = 'font-mono text-emerald-300';
+        }
+      } catch (err) {
+        if (dot) dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400';
+        if (wRes) {
+          wRes.textContent = err.message;
+          wRes.className = 'font-mono text-rose-300';
+        }
+      }
+
+      if (!state.user) return;
+      const owner = state.user.login;
+
+      try {
+        const inst = await workerFetch(`/gh-app-status/${owner}`);
+        if (ghRes) {
+          ghRes.textContent = inst?.installed ? `מותקן (ID: ${inst.installationId || 'OK'})` : 'לא מותקן';
+          ghRes.className = `font-mono ${inst?.installed ? 'text-emerald-300' : 'text-amber-300'}`;
+        }
+      } catch (err) {
+        if (ghRes) {
+          ghRes.textContent = err.message;
+          ghRes.className = 'font-mono text-rose-300';
+        }
+      }
+
+      const beRepo = state.config.backendTemplateRepo || '_Template_Backend';
+      const feRepo = state.config.frontendTemplateRepo || '_Template_Frontend';
+
+      try {
+        const beInfo = await ghFetch(`/repos/${owner}/${beRepo}`);
+        if (beRes) {
+          beRes.textContent = `זמין (${beInfo.default_branch || 'main'})`;
+          beRes.className = 'font-mono text-emerald-300';
+        }
+      } catch (_) {
+        if (beRes) {
+          beRes.textContent = 'לא נמצא';
+          beRes.className = 'font-mono text-rose-300';
+        }
+      }
+
+      try {
+        const feInfo = await ghFetch(`/repos/${owner}/${feRepo}`);
+        if (feRes) {
+          feRes.textContent = `זמין (${feInfo.default_branch || 'main'})`;
+          feRes.className = 'font-mono text-emerald-300';
+        }
+      } catch (_) {
+        if (feRes) {
+          feRes.textContent = 'לא נמצא';
+          feRes.className = 'font-mono text-rose-300';
+        }
+      }
+    }
+
+    document.getElementById('pat-pill-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const rawPat = document.getElementById('pat-input')?.value || '';
+      if (rawPat.trim()) authenticateWithPat(rawPat);
+    });
+
+    document.getElementById('provision-pill-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const pass = document.getElementById('app-password-input')?.value || '';
+      if (pass.length >= 4) provisionFullStackApp(pass);
+      else showToast('יש להזין סיסמה באורך 4 תווים לפחות', 'info');
+    });
+
+    async function authenticateWithPat(rawPat) {
+      const cleanPat = sanitizeAuthToken(rawPat);
+      if (!cleanPat) return;
+      try {
+        const userInfo = await ghFetch('/user', {}, cleanPat);
+        state.pat = cleanPat;
+        state.user = userInfo;
+        setStoredPat(cleanPat);
+
+        const avatarImg = document.getElementById('dock-avatar-img');
+        const avatarFallback = document.getElementById('dock-avatar-fallback');
+        if (avatarImg && userInfo.avatar_url) {
+          avatarImg.src = userInfo.avatar_url;
+          avatarImg.classList.remove('hidden');
+          if (avatarFallback) avatarFallback.classList.add('hidden');
+        }
+
+        await hydrateStudioConfigAndDocs();
+        setSphereMode('ready');
+      } catch (err) {
+        if (err && (err.status === 401 || err.status === 403)) {
+          setStoredPat('');
+          state.pat = '';
+          state.user = null;
+        }
+        setSphereMode('error');
+        showToast(`אימות נכשל: ${err.message}`, 'error');
       }
     }
 
@@ -5235,20 +5351,119 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       await Promise.allSettled(feRepos.map(async (repo) => {
         try {
           const pages = await ghFetch(`/repos/${owner}/${repo.name}/pages`);
+          const rawStatus = String(pages?.status || '').toLowerCase();
+          const normalizedState = (rawStatus === 'building' || rawStatus === 'queued' || rawStatus === 'in_progress')
+            ? 'deploying'
+            : (rawStatus === 'built' ? 'live' : (repo.has_pages ? 'live' : 'offline'));
           state.pagesStatuses[repo.name] = {
+            state: normalizedState,
             status: pages?.status || 'built',
             url: pages?.html_url || `https://${owner.toLowerCase()}.github.io/${repo.name}/`
           };
-        } catch (_) {
+        } catch (err) {
           if (repo.has_pages) {
             state.pagesStatuses[repo.name] = {
+              state: 'live',
               status: 'built',
+              url: `https://${owner.toLowerCase()}.github.io/${repo.name}/`
+            };
+          } else {
+            state.pagesStatuses[repo.name] = {
+              state: 'offline',
+              status: 'offline',
               url: `https://${owner.toLowerCase()}.github.io/${repo.name}/`
             };
           }
         }
       }));
       if (state.activeTab === 'repos') renderRepositoriesList(false);
+    }
+
+    async function refreshPairDeployStatus(baseSlug, triggerBtn = null) {
+      if (!state.user || !baseSlug) return;
+      const owner = state.user.login;
+      const feRepoName = `${baseSlug}_Frontend`;
+      const feRepo = (state.repos || []).find(r => r.name.toLowerCase() === feRepoName.toLowerCase()) || { name: feRepoName, private: false };
+
+      setRefreshIconSpinning(triggerBtn, true);
+      state.pagesStatuses[feRepo.name] = {
+        ...(state.pagesStatuses[feRepo.name] || {}),
+        state: 'checking',
+        url: `https://${owner.toLowerCase()}.github.io/${feRepo.name}/`
+      };
+      renderRepositoriesList(false);
+
+      try {
+        let detectedState = 'offline';
+        let liveUrl = `https://${owner.toLowerCase()}.github.io/${feRepo.name}/`;
+        let rawStatus = 'offline';
+
+        try {
+          const pages = await ghFetch(`/repos/${owner}/${feRepo.name}/pages`);
+          rawStatus = String(pages?.status || '').toLowerCase();
+          if (pages?.html_url) liveUrl = pages.html_url;
+
+          if (rawStatus === 'building' || rawStatus === 'queued' || rawStatus === 'in_progress') {
+            detectedState = 'deploying';
+          } else if (rawStatus === 'built') {
+            detectedState = 'live';
+          }
+        } catch (pagesErr) {
+          if (pagesErr.status !== 404 && feRepo.has_pages) {
+            detectedState = 'live';
+          }
+        }
+
+        // Also check recent workflow runs (pages-build-deployment) to catch active deploys
+        try {
+          const runsData = await ghFetch(`/repos/${owner}/${feRepo.name}/actions/runs?per_page=1`);
+          const latestRun = Array.isArray(runsData?.workflow_runs) ? runsData.workflow_runs[0] : null;
+          if (latestRun) {
+            const runStatus = String(latestRun.status || '').toLowerCase();
+            if (runStatus === 'queued' || runStatus === 'in_progress' || runStatus === 'waiting' || runStatus === 'requested') {
+              detectedState = 'deploying';
+            } else if (runStatus === 'completed' && latestRun.conclusion === 'success' && detectedState !== 'offline') {
+              detectedState = 'live';
+            }
+          }
+        } catch (_) {}
+
+        // If reported live, verify the actual GitHub Pages endpoint responds
+        if (detectedState === 'live') {
+          try {
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timeoutId = controller ? setTimeout(() => controller.abort(), 3500) : null;
+            const probeRes = await fetch(`${liveUrl}?_t=${Date.now()}`, {
+              method: 'HEAD',
+              cache: 'no-store',
+              ...(controller ? { signal: controller.signal } : {})
+            });
+            if (timeoutId) clearTimeout(timeoutId);
+            if (probeRes.status === 404) {
+              detectedState = 'deploying';
+            }
+          } catch (_) {
+            // Keep 'live' if GitHub Pages API confirmed built and browser blocked cross-origin HEAD
+          }
+        }
+
+        state.pagesStatuses[feRepo.name] = {
+          state: detectedState,
+          status: rawStatus,
+          url: liveUrl,
+          checkedAt: Date.now()
+        };
+
+        const labelMap = {
+          live: 'Live • האתר באוויר',
+          deploying: 'Deploying • בתהליך פריסה',
+          offline: 'Offline • לא פעיל'
+        };
+        showToast(`${state.config.repoAliases?.[baseSlug] || baseSlug}: ${labelMap[detectedState]}`, detectedState === 'live' ? 'success' : 'info');
+      } finally {
+        setRefreshIconSpinning(triggerBtn, false);
+        renderRepositoriesList(false);
+      }
     }
 
     function togglePairReveal(baseSlug) {
@@ -5524,8 +5739,22 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         const cardCls = isBackend ? 'repo-card-backend' : 'repo-card-frontend';
         const alias = state.config.repoAliases?.[repo.name] || '';
         const pagesInfo = state.pagesStatuses[repo.name];
+        const deployState = pagesInfo?.state || (!isBackend && repo.has_pages ? 'live' : 'offline');
         const liveUrl = pagesInfo?.url || (!isBackend && owner ? `https://${owner.toLowerCase()}.github.io/${repo.name}/` : '');
         const targetCodeFile = isBackend ? 'data.json' : 'index.html';
+
+        const statusBadgeHtml = !isBackend ? (() => {
+          if (deployState === 'checking') {
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-sky-500/15 text-sky-300 border border-sky-400/30 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-ping"></span>Checking…</span>`;
+          }
+          if (deployState === 'deploying') {
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-400/35 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>Deploying</span>`;
+          }
+          if (deployState === 'live') {
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Live</span>`;
+          }
+          return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-rose-500/15 text-rose-300 border border-rose-500/30 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Offline</span>`;
+        })() : '';
 
         return `
           <div class="${cardCls} rounded-[22px] p-4 sm:p-5 flex flex-col justify-between gap-4">
@@ -5533,7 +5762,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <div class="flex items-center gap-1.5">
                   <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono ${isBackend ? 'bg-zinc-800/90 text-zinc-300 border border-white/10' : 'bg-sky-500/20 text-sky-300 border border-sky-400/30'}">${isBackend ? 'BACKEND • PRIVATE' : 'FRONTEND • PUBLIC'}</span>
-                  ${!isBackend && liveUrl ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>Pages</span>` : ''}
+                  ${statusBadgeHtml}
                 </div>
                 <span class="text-[11px] font-mono text-zinc-400" dir="ltr">${escapeHtml(repo.default_branch || 'main')}</span>
               </div>
@@ -5623,6 +5852,21 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         const linkedUsers = (Array.isArray(state.userEntities) ? state.userEntities : []).filter(u => getUserLinkedRepos(u).includes(slug));
         const pairRepos = [frontend, backend].filter(Boolean);
         const pairRepoNames = pairRepos.map(r => r.name);
+        const fePagesInfo = frontend ? state.pagesStatuses[frontend.name] : null;
+        const pairDeployState = fePagesInfo?.state || (frontend?.has_pages ? 'live' : 'offline');
+
+        const pairStatusPill = (() => {
+          if (pairDeployState === 'checking') {
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-sky-500/15 text-sky-300 border border-sky-400/30 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-ping"></span>Checking</span>`;
+          }
+          if (pairDeployState === 'deploying') {
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-400/35 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>Deploying</span>`;
+          }
+          if (pairDeployState === 'live') {
+            return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Live</span>`;
+          }
+          return `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-rose-500/15 text-rose-300 border border-rose-500/30 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Offline</span>`;
+        })();
 
         const avatarBadge = pairAvatar
           ? `<button type="button" onclick="openPairAvatarModal('${escapeAttr(slug)}')" title="שנה תמונת זוג" class="w-8 h-8 rounded-full overflow-hidden border border-sky-300/45 shadow-md shrink-0 cursor-pointer">
@@ -5681,8 +5925,9 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
                 <div class="flex items-center gap-2.5 min-w-0">
                   ${avatarBadge}
                   <div class="min-w-0">
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
                       <span class="font-bold text-sm sm:text-base text-white truncate">${escapeHtml(pairAlias || slug)}</span>
+                      ${pairStatusPill}
                       ${isPinned ? `<span class="px-2 py-0.5 rounded-full text-[10px] bg-sky-500/20 text-sky-300 border border-sky-400/35">מוצמד</span>` : ''}
                     </div>
                     <div class="text-[11px] font-mono text-sky-300/80 truncate" dir="ltr">${escapeHtml(slug)}</div>
@@ -5691,6 +5936,18 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
                 <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                   ${assignedUsersStrip}
+
+                  <button
+                    type="button"
+                    onclick="refreshPairDeployStatus('${escapeAttr(slug)}', this)"
+                    title="רענן סטטוס פריסה (Live / Deploying / Offline)"
+                    aria-label="רענן סטטוס פריסה"
+                    class="glass-btn w-8 h-8 min-h-0 rounded-full flex items-center justify-center text-sky-300 hover:text-white cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  </button>
 
                   <button
                     type="button"

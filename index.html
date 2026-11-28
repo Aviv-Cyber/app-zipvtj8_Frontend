@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050507" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AutoGit — סטודיו אוטומציה Full-Stack ללא שרת</title>
+  <title>AutoGit</title>
   <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
   <link id="dynamic-manifest" rel="manifest" href="" />
@@ -33,6 +33,8 @@
 
   <!-- Marked for Markdown Rendering in Docs Tab -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- Three.js WebGL 3D Engine -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
   <style>
     :root {
@@ -71,14 +73,12 @@
       font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     }
 
-    /* Prevent iOS Safari auto-zoom on input focus (< 16px triggers zoom) */
     @media (max-width: 640px) {
       input, textarea, select {
         font-size: 16px !important;
       }
     }
 
-    /* Ambient Mesh Background */
     .ambient-backdrop {
       position: fixed;
       inset: 0;
@@ -91,14 +91,22 @@
       transition: opacity 0.8s ease;
     }
 
-    /* Content Layer Cards (Anti-Pattern Guard: Never stack glass on dense content layers) */
+    #igloo-webgl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.96;
+    }
+
     .content-surface {
       background: linear-gradient(180deg, var(--surface-card-elevated) 0%, var(--surface-card) 100%);
       border: 1px solid var(--surface-border);
       box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.7);
     }
 
-    /* Frontend Card Variant — UI Hemisphere (Prismatic Chromatic Lensing & Luminous Accents) */
     .repo-card-frontend {
       position: relative;
       background:
@@ -109,7 +117,7 @@
         0 20px 44px -16px rgba(0, 0, 0, 0.78),
         0 0 28px -12px rgba(56, 189, 248, 0.22),
         inset 0 1px 0 rgba(255, 255, 255, 0.16);
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.32s ease;
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.26s ease, box-shadow 0.28s ease;
     }
 
     .repo-card-frontend::before {
@@ -131,10 +139,9 @@
         0 24px 50px -14px rgba(0, 0, 0, 0.84),
         0 0 34px -10px rgba(168, 85, 247, 0.25),
         inset 0 1px 0 rgba(255, 255, 255, 0.24);
-      transform: translateY(-2px);
+      transform: translateY(-1.5px);
     }
 
-    /* Backend Card Variant — UX Hemisphere (Monochrome Architectural Wireframe & Blueprint Structure) */
     .repo-card-backend {
       position: relative;
       background-color: #0b0c0f;
@@ -147,7 +154,7 @@
       box-shadow:
         0 18px 40px -16px rgba(0, 0, 0, 0.82),
         inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, box-shadow 0.32s ease;
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.26s ease, box-shadow 0.28s ease;
     }
 
     .repo-card-backend::before {
@@ -168,10 +175,9 @@
       box-shadow:
         0 22px 46px -14px rgba(0, 0, 0, 0.88),
         inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      transform: translateY(-2px);
+      transform: translateY(-1.5px);
     }
 
-    /* Subtle Luminous Pair Enclosure (.repo-pair-shell) */
     .repo-pair-shell {
       position: relative;
       border-radius: 28px;
@@ -182,7 +188,7 @@
         0 0 24px -10px rgba(125, 211, 252, 0.28),
         inset 0 1px 0 rgba(255, 255, 255, 0.16),
         inset 0 0 18px rgba(125, 211, 252, 0.03);
-      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+      transition: border-color 0.28s ease, box-shadow 0.28s ease;
     }
 
     .repo-pair-shell:hover {
@@ -193,7 +199,6 @@
         inset 0 0 22px rgba(125, 211, 252, 0.05);
     }
 
-    /* Floating Modal & Chrome Optical Layer (.glassEffect(.regular)) */
     .liquid-glass {
       position: relative;
       background:
@@ -217,43 +222,41 @@
         inset 0 -1px 1.5px 0 rgba(255, 255, 255, 0.07);
     }
 
-    /* Floating Capsule Input Pill (.glassEffect(.regular)) */
     .liquid-pill {
       position: relative;
       background:
         radial-gradient(
           120% 110% at var(--specular-x, 50%) var(--specular-y, 0%),
-          rgba(255, 255, 255, calc(var(--lg-specular-alpha) * 0.52)) 0%,
-          rgba(255, 255, 255, 0.02) 56%,
+          rgba(255, 255, 255, calc(var(--lg-specular-alpha) * 0.62)) 0%,
+          rgba(255, 255, 255, 0.04) 55%,
           transparent 100%
         ),
         linear-gradient(
           180deg,
-          rgba(48, 54, 72, var(--lg-bg-alpha-top)) 0%,
-          rgba(18, 21, 30, var(--lg-bg-alpha-bot)) 100%
+          rgba(255, 255, 255, calc(0.07 + var(--lg-transparency) * 0.1)) 0%,
+          rgba(255, 255, 255, calc(0.02 + var(--lg-transparency) * 0.05)) 100%
         );
-      backdrop-filter: blur(calc(var(--lg-blur) + 6px)) saturate(var(--lg-saturate)) brightness(1.08);
-      -webkit-backdrop-filter: blur(calc(var(--lg-blur) + 6px)) saturate(var(--lg-saturate)) brightness(1.08);
-      border: 1px solid rgba(255, 255, 255, calc(var(--lg-border-alpha) + 0.05));
+      backdrop-filter: blur(28px) saturate(190%) brightness(1.1);
+      -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.1);
+      border: 1px solid rgba(255, 255, 255, 0.24);
       box-shadow:
-        0 26px 54px -12px rgba(0, 0, 0, 0.78),
-        0 0 0 1px rgba(255, 255, 255, 0.05),
-        inset 0 1.8px 1.2px rgba(255, 255, 255, calc(var(--lg-specular-alpha) + 0.08)),
-        inset 0 -1.5px 2px rgba(255, 255, 255, 0.08);
-      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s ease, border-color 0.3s ease;
+        0 18px 40px -10px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.06),
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.55),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.12);
+      transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 0.28s ease, border-color 0.26s ease, opacity 0.26s ease;
     }
 
     .liquid-pill:focus-within {
       border-color: rgba(255, 255, 255, 0.48);
       box-shadow:
-        0 30px 64px -10px rgba(0, 0, 0, 0.88),
-        0 0 34px rgba(255, 255, 255, 0.12),
-        inset 0 2px 1.5px rgba(255, 255, 255, 0.52),
-        inset 0 -1.5px 2px rgba(255, 255, 255, 0.14);
-      transform: translateY(-2px);
+        0 22px 48px -10px rgba(0, 0, 0, 0.75),
+        0 0 28px rgba(255, 255, 255, 0.14),
+        inset 0 1.8px 1.2px rgba(255, 255, 255, 0.68),
+        inset 0 -1px 1.5px rgba(255, 255, 255, 0.16);
+      transform: translateY(-1px) scale(1.02);
     }
 
-    /* Interactive Liquid Glass Button (.buttonStyle(.glass) + .interactive(true)) */
     .glass-btn {
       position: relative;
       min-height: 36px;
@@ -276,7 +279,7 @@
         0 6px 18px -6px rgba(0, 0, 0, 0.45),
         inset 0 1.2px 0.8px rgba(255, 255, 255, var(--lg-specular-alpha)),
         inset 0 -1px 1px rgba(255, 255, 255, 0.05);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.28s ease;
+      transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1), border-color 0.22s ease, box-shadow 0.24s ease, background 0.24s ease, opacity 0.22s ease;
     }
 
     .glass-btn:hover:not(:disabled) {
@@ -285,17 +288,17 @@
         0 12px 26px -6px rgba(0, 0, 0, 0.55),
         0 0 20px rgba(255, 255, 255, 0.09),
         inset 0 1.5px 1px rgba(255, 255, 255, 0.52);
-      transform: translateY(-1.5px) scale(1.015);
+      transform: translateY(-0.5px);
     }
 
     .glass-btn:active:not(:disabled) {
-      transform: scale(0.955);
+      transform: scale(0.982);
+      opacity: 0.88;
       box-shadow:
         0 3px 10px -4px rgba(0, 0, 0, 0.55),
         inset 0 1px 1px rgba(255, 255, 255, 0.24);
     }
 
-    /* Prominent Tinted Liquid Glass CTA (.buttonStyle(.glassProminent) + .tint) */
     .liquid-btn-primary {
       position: relative;
       min-height: 40px;
@@ -315,7 +318,7 @@
         0 12px 28px -6px rgba(255, 255, 255, 0.2),
         inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
         inset 0 -1.5px 2px rgba(148, 163, 184, 0.35);
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.22s ease, box-shadow 0.28s ease;
+      transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.3, 1), filter 0.22s ease, box-shadow 0.24s ease, opacity 0.22s ease;
     }
 
     .liquid-btn-primary:hover:not(:disabled) {
@@ -324,14 +327,14 @@
       box-shadow:
         0 16px 34px -6px rgba(255, 255, 255, 0.28),
         inset 0 1.5px 1px rgba(255, 255, 255, 1);
-      transform: translateY(-1px);
+      transform: translateY(-0.5px);
     }
 
     .liquid-btn-primary:active:not(:disabled) {
-      transform: scale(0.97);
+      transform: scale(0.985);
+      opacity: 0.9;
     }
 
-    /* GlassEffectContainer: Merged Optical Toolbar Group */
     .glass-toolbar-group {
       display: inline-flex;
       align-items: center;
@@ -345,7 +348,6 @@
       box-shadow: inset 0 1px 0.8px rgba(255, 255, 255, var(--lg-specular-alpha));
     }
 
-    /* Recessed Input Control */
     .glass-input {
       background: rgba(8, 10, 15, 0.62);
       border: 1px solid rgba(255, 255, 255, 0.12);
@@ -369,7 +371,6 @@
       background: rgba(14, 17, 25, 0.85);
     }
 
-    /* Concentric Segmented Bar */
     .liquid-segment-bar {
       position: relative;
       background: rgba(10, 12, 18, 0.72);
@@ -392,7 +393,7 @@
       box-shadow:
         0 4px 12px rgba(0, 0, 0, 0.35),
         inset 0 1px 0.8px rgba(255, 255, 255, 0.45);
-      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), width 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1), width 0.28s cubic-bezier(0.2, 0.9, 0.3, 1), opacity 0.24s ease;
       will-change: transform, width;
       pointer-events: none;
       z-index: 0;
@@ -402,10 +403,9 @@
       position: relative;
       z-index: 1;
       border-radius: 9999px;
-      transition: color 0.24s ease;
+      transition: color 0.24s ease, opacity 0.24s ease;
     }
 
-    /* Sphere Container & Halo */
     .sphere-stage {
       position: relative;
       width: min(290px, 76vw);
@@ -437,24 +437,102 @@
       height: min(248px, 64vw);
       border-radius: 9999px;
       filter: drop-shadow(0 28px 48px rgba(0, 0, 0, 0.85));
-      will-change: transform;
+      transition: filter 0.65s cubic-bezier(0.2, 0.9, 0.3, 1);
+      will-change: transform, filter;
     }
 
-    /* Floating Bottom Dock with Scroll-Edge Collapse & iPhone Safe-Area */
+    .sphere-stage::before {
+      content: '';
+      position: absolute;
+      inset: 8%;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.34) 0%, rgba(29, 78, 216, 0.16) 48%, transparent 72%);
+      filter: blur(22px);
+      opacity: 0;
+      transform: scale(0.92);
+      transition: opacity 0.65s cubic-bezier(0.2, 0.9, 0.3, 1), transform 0.65s cubic-bezier(0.2, 0.9, 0.3, 1);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .sphere-stage.sphere-awake::before {
+      opacity: 1;
+      transform: scale(1.08);
+    }
+
+    .sphere-stage.sphere-awake #liquidSphere {
+      filter:
+        drop-shadow(0 0 28px rgba(56, 189, 248, 0.52))
+        drop-shadow(0 0 64px rgba(37, 99, 235, 0.34))
+        drop-shadow(0 26px 46px rgba(0, 0, 0, 0.85));
+    }
+
+    .users-sphere-stage {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+
+    #usersSphereBurstCanvas {
+      position: absolute;
+      width: 240px;
+      height: 240px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    #usersLiquidSphere {
+      position: relative;
+      z-index: 2;
+      width: 120px;
+      height: 120px;
+      border-radius: 9999px;
+      filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.75));
+      transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1), filter 0.35s ease;
+    }
+
+    @keyframes usersSphereShake {
+      0%, 100% { transform: translateX(0) rotate(0deg); }
+      18% { transform: translateX(-9px) rotate(-2.2deg); }
+      36% { transform: translateX(9px) rotate(2.2deg); }
+      54% { transform: translateX(-7px) rotate(-1.5deg); }
+      72% { transform: translateX(6px) rotate(1.2deg); }
+      88% { transform: translateX(-3px) rotate(-0.5deg); }
+    }
+
+    @keyframes usersSpherePuff {
+      0% { transform: scale(1); }
+      38% { transform: scale(1.16); }
+      70% { transform: scale(0.95); }
+      100% { transform: scale(1); }
+    }
+
+    .users-sphere-shake {
+      animation: usersSphereShake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    .users-sphere-puff {
+      animation: usersSpherePuff 0.46s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+    }
+
     #floating-bottom-dock {
       position: fixed;
       bottom: calc(12px + env(safe-area-inset-bottom, 0px));
       left: 50%;
       width: max-content;
       max-width: calc(100vw - 16px);
-      transform: translateX(-50%) translateY(140px);
+      transform: translateX(-50%) translateY(28px);
       z-index: 50;
       opacity: 0;
       pointer-events: none;
       transition:
-        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.45s ease,
-        filter 0.45s ease;
+        transform 0.36s cubic-bezier(0.2, 0.9, 0.3, 1),
+        opacity 0.32s ease,
+        filter 0.32s ease;
     }
 
     @media (min-width: 640px) {
@@ -478,8 +556,8 @@
     }
 
     #floating-bottom-dock.dock-ready.dock-scrolled {
-      transform: translateX(-50%) translateY(8px) scale(0.92);
-      opacity: 0.88;
+      transform: translateX(-50%) translateY(4px) scale(0.96);
+      opacity: 0.86;
     }
 
     #floating-bottom-dock.dock-ready.dock-scrolled:hover {
@@ -493,10 +571,9 @@
       align-items: center;
       gap: 2px;
       padding: 5px;
+      height: 56px;
       max-width: 100%;
-      overflow-x: auto;
-      scrollbar-width: none;
-      -ms-overflow-style: none;
+      overflow: hidden;
       border-radius: 9999px;
       background:
         radial-gradient(
@@ -510,15 +587,16 @@
           rgba(38, 43, 56, calc(var(--lg-bg-alpha-top) + 0.14)) 0%,
           rgba(14, 16, 23, calc(var(--lg-bg-alpha-bot) + 0.12)) 100%
         );
-      backdrop-filter: blur(calc(var(--lg-blur) + 8px)) saturate(var(--lg-saturate)) brightness(1.06);
-      -webkit-backdrop-filter: blur(calc(var(--lg-blur) + 8px)) saturate(var(--lg-saturate)) brightness(1.06);
+      backdrop-filter: blur(20px) saturate(var(--lg-saturate)) brightness(1.06);
+      -webkit-backdrop-filter: blur(20px) saturate(var(--lg-saturate)) brightness(1.06);
       border: 1px solid rgba(255, 255, 255, calc(var(--lg-border-alpha) + 0.05));
       box-shadow:
         0 24px 56px rgba(0, 0, 0, 0.82),
         0 0 0 1px rgba(255, 255, 255, 0.05),
         inset 0 1.8px 1.2px rgba(255, 255, 255, calc(var(--lg-specular-alpha) + 0.08)),
         inset 0 -1.5px 2px rgba(255, 255, 255, 0.08);
-      touch-action: pan-x pan-y;
+      touch-action: none;
+      user-select: none;
     }
 
     .dock-pill::-webkit-scrollbar {
@@ -527,19 +605,21 @@
 
     #dock-indicator {
       position: absolute;
-      top: 5px;
+      top: 50%;
       left: 0;
-      height: calc(100% - 10px);
-      border-radius: 9999px;
+      right: auto;
+      height: 36px;
+      margin-top: -18px;
+      border-radius: 18px;
       background:
-        radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.07) 60%, transparent 100%),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.08) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.28);
+        radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.08) 60%, transparent 100%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.09) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.3);
       box-shadow:
         0 6px 18px rgba(0, 0, 0, 0.35),
-        inset 0 1.5px 1px rgba(255, 255, 255, 0.46),
-        inset 0 -1px 1px rgba(255, 255, 255, 0.1);
-      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), width 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+        inset 0 1.5px 1px rgba(255, 255, 255, 0.48),
+        inset 0 -1px 1px rgba(255, 255, 255, 0.12);
+      transform-origin: center center;
       will-change: transform, width;
       pointer-events: none;
       z-index: 0;
@@ -551,34 +631,191 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
-      min-height: 40px;
-      padding: 7px 10px;
-      border-radius: 9999px;
-      font-size: 0.76rem;
-      font-weight: 500;
-      color: rgba(255, 255, 255, 0.68);
-      white-space: nowrap;
+      flex: 1 1 0%;
+      width: 48px;
+      height: 44px;
+      padding: 0;
+      border-radius: 18px;
+      color: rgba(255, 255, 255, 0.54);
       flex-shrink: 0;
-      transition: color 0.25s ease, transform 0.2s ease;
+      transition: color 0.18s ease, opacity 0.18s ease;
       cursor: pointer;
       user-select: none;
     }
 
+    .dock-tab-btn svg {
+      width: 24px;
+      height: 24px;
+      stroke-width: 1.85;
+      will-change: transform;
+      transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1), filter 0.2s ease;
+    }
+
+    .dock-pill.scrubbing .dock-tab-btn svg,
+    .dock-pill.scrubbing .dock-avatar-wrap {
+      transition: none !important;
+    }
+
+    .dock-tab-btn:hover {
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .dock-tab-btn.active {
+      color: #ffffff;
+    }
+
+    .dock-tab-btn.active svg {
+      stroke-width: 2.35;
+      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.38));
+    }
+
+    @keyframes microIconCreate {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.22); }
+      100% { transform: scale(1.04); }
+    }
+    @keyframes microIconFolder {
+      0% { transform: scale(1) rotate(0deg); }
+      40% { transform: scale(1.18) rotate(-7deg) translateY(-1.5px); }
+      75% { transform: scale(1.06) rotate(3deg); }
+      100% { transform: scale(1.02) rotate(0deg); }
+    }
+    @keyframes microIconLogs {
+      0%, 100% { transform: scaleY(1); }
+      35% { transform: scaleY(1.22) translateY(-1px); }
+      70% { transform: scaleY(0.92); }
+    }
+    @keyframes microIconGear {
+      0% { transform: rotate(0deg) scale(1); }
+      55% { transform: rotate(52deg) scale(1.16); }
+      100% { transform: rotate(45deg) scale(1.02); }
+    }
+    @keyframes microIconBook {
+      0% { transform: scale(1) perspective(120px) rotateY(0deg); }
+      45% { transform: scale(1.18) perspective(120px) rotateY(-18deg); }
+      100% { transform: scale(1.02) perspective(120px) rotateY(0deg); }
+    }
+    @keyframes microIconUser {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.18) translateY(-1px); }
+      100% { transform: scale(1.03); }
+    }
+
+    .dock-tab-btn.icon-pop[data-tab="create"] .dock-avatar-wrap {
+      animation: microIconCreate 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    .dock-tab-btn.icon-pop[data-tab="repos"] svg {
+      animation: microIconFolder 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    .dock-tab-btn.icon-pop[data-tab="logs"] svg {
+      transform-origin: bottom center;
+      animation: microIconLogs 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    .dock-tab-btn.icon-pop[data-tab="settings"] svg {
+      animation: microIconGear 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    .dock-tab-btn.icon-pop[data-tab="docs"] svg {
+      animation: microIconBook 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+    .dock-tab-btn.icon-pop[data-tab="users"] svg {
+      animation: microIconUser 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    #dock-avatar-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      margin: 0;
+      line-height: 0;
+    }
+
+    .dock-avatar-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      overflow: hidden;
+      flex-shrink: 0;
+      transition: transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 0.26s ease;
+    }
+
+    .dock-tab-btn.active .dock-avatar-wrap {
+      transform: scale(1.02);
+      box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.92), 0 2px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    .dock-avatar-img,
+    .dock-avatar-signout {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      margin: 0;
+      border-radius: 9999px;
+      transition: opacity 0.28s cubic-bezier(0.2, 0.9, 0.3, 1), transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    .dock-avatar-img {
+      object-fit: cover;
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .dock-avatar-signout {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(120% 100% at 30% 20%, rgba(255, 255, 255, 0.35) 0%, transparent 60%),
+        linear-gradient(180deg, rgba(63, 68, 82, 0.96) 0%, rgba(24, 27, 36, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.42);
+      color: #f8fafc;
+      opacity: 0;
+      transform: scale(0.92);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .dock-tab-btn.holding-signout .dock-avatar-wrap {
+      box-shadow: 0 0 0 1.75px rgba(255, 255, 255, 0.72), 0 0 16px rgba(255, 255, 255, 0.22);
+    }
+
+    .dock-tab-btn.holding-signout .dock-avatar-img {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+
+    .dock-tab-btn.holding-signout .dock-avatar-signout {
+      opacity: 1;
+      transform: scale(1);
+    }
+
     @media (min-width: 640px) {
       .dock-pill {
-        gap: 4px;
+        gap: 6px;
         padding: 6px;
+        height: 56px;
       }
       #dock-indicator {
-        top: 6px;
-        height: calc(100% - 12px);
+        height: 36px;
+        margin-top: -18px;
       }
       .dock-tab-btn {
-        gap: 7px;
-        min-height: 44px;
-        padding: 9px 15px;
-        font-size: 0.84rem;
+        width: 52px;
+        height: 44px;
+      }
+      .dock-tab-btn svg {
+        width: 24px;
+        height: 24px;
+      }
+      .dock-avatar-wrap {
+        width: 30px;
+        height: 30px;
       }
     }
 
@@ -596,10 +833,10 @@
       }
     }
 
-    /* Tab Panels Transition */
     .tab-view {
       display: none;
-      animation: tabFadeIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      --slide-dir: 0px;
+      animation: tabFadeIn 0.15s cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
     }
 
     .tab-view.active {
@@ -609,15 +846,34 @@
     @keyframes tabFadeIn {
       from {
         opacity: 0;
-        transform: translateY(10px) scale(0.992);
+        transform: translateX(var(--slide-dir, 0px));
       }
       to {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: translateX(0);
       }
     }
 
-    /* Custom Scrollbar */
+    #glass-modal-backdrop {
+      opacity: 0;
+      transition: opacity 0.24s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    #glass-modal-backdrop.modal-visible {
+      opacity: 1;
+    }
+
+    #glass-modal-box {
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+      transition: opacity 0.26s cubic-bezier(0.2, 0.9, 0.3, 1), transform 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    #glass-modal-backdrop.modal-visible #glass-modal-box {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -633,7 +889,6 @@
       background: rgba(255, 255, 255, 0.28);
     }
 
-    /* Markdown Docs Styling */
     .markdown-body h1, .markdown-body h2, .markdown-body h3 {
       color: #ffffff;
       font-weight: 700;
@@ -702,31 +957,46 @@
     .animate-pulse-soft {
       animation: pulseSoft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
     }
+
+    .autogit-wordmark {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
+      font-weight: 800;
+      letter-spacing: -0.045em;
+      background: linear-gradient(115deg, #ffffff 0%, #e2e8f0 32%, #7dd3fc 52%, #ffffff 74%, #94a3b8 100%);
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 2px 14px rgba(125, 211, 252, 0.22));
+      animation: wordmarkSheen 7s ease-in-out infinite;
+    }
+
+    .autogit-wordmark-git {
+      font-weight: 300;
+      letter-spacing: -0.03em;
+      background: linear-gradient(180deg, rgba(186, 230, 253, 0.95) 0%, rgba(148, 163, 184, 0.72) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    @keyframes wordmarkSheen {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
   <div class="ambient-backdrop"></div>
+  <canvas id="igloo-webgl-canvas"></canvas>
 
   <!-- Top Minimal Glass Header -->
-  <header id="top-header" class="relative z-30 max-w-6xl mx-auto px-3.5 sm:px-6 pt-[max(14px,env(safe-area-inset-top))] pb-2 flex items-center justify-between gap-2 transition-all duration-500">
-    <div class="flex items-center gap-2.5 min-w-0">
+  <header id="top-header" dir="ltr" class="relative z-30 w-full px-4 sm:px-7 pt-[max(14px,env(safe-area-inset-top))] pb-2 flex items-center justify-start transition-all duration-500">
+    <div class="flex items-center gap-3 min-w-0" dir="ltr">
       <div class="w-9 h-9 rounded-2xl liquid-glass flex items-center justify-center relative overflow-hidden shrink-0">
         <canvas id="headerMiniSphere" width="44" height="44" class="w-7 h-7 rounded-full"></canvas>
       </div>
-      <div class="min-w-0">
-        <div class="flex items-center gap-1.5 sm:gap-2">
-          <span class="font-bold tracking-tight text-base sm:text-lg text-white">AutoGit</span>
-          <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-sky-300 border border-white/10 shrink-0">Zero-Server</span>
-        </div>
-        <p id="header-subtitle" class="text-[11px] text-zinc-400 truncate">מחולל אפליקציות Full-Stack בהקשה אחת</p>
+      <div class="flex items-center gap-1.5 min-w-0 select-none">
+        <span class="autogit-wordmark text-xl sm:text-[23px] leading-none">Auto<span class="autogit-wordmark-git">Git</span></span>
       </div>
-    </div>
-
-    <!-- Authenticated Status Pill -->
-    <div id="header-auth-badge" class="hidden items-center gap-2 liquid-glass px-2.5 sm:px-3 py-1.5 rounded-full shrink-0 max-w-[44vw]">
-      <span id="worker-status-dot" class="w-2 h-2 rounded-full bg-zinc-500 shrink-0" title="סטטוס Cloudflare Worker"></span>
-      <span id="header-owner-name" class="text-[11px] sm:text-xs font-mono text-zinc-200 truncate" dir="ltr">@user</span>
-      <img id="header-avatar" src="" alt="Avatar" class="w-6 h-6 rounded-full border border-white/20 object-cover shrink-0" />
     </div>
   </header>
 
@@ -740,132 +1010,59 @@
       <div class="min-h-[calc(100dvh-11rem)] flex flex-col items-center justify-center text-center px-1 sm:px-2 py-2">
 
         <!-- Interactive 3D Liquid Sphere + Particle Burst Stage -->
-        <div id="sphereStage" class="sphere-stage mb-3 sm:mb-4" title="הקש להפעלה או גרור לסיבוב תלת-ממדי">
+        <div id="sphereStage" class="sphere-stage mb-4 sm:mb-5">
           <canvas id="sphereBurstCanvas" width="440" height="440"></canvas>
           <canvas id="liquidSphere" width="260" height="260"></canvas>
         </div>
 
-        <!-- Dynamic State Title & Subtext -->
-        <div class="max-w-md mx-auto mb-5 sm:mb-6 px-2 transition-all duration-300">
-          <h1 id="sphere-state-title" class="text-xl sm:text-3xl font-bold tracking-tight text-white mb-1.5">
-            מוכן להתחלה
-          </h1>
-          <p id="sphere-state-desc" class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-            הקש על הספירה כדי להעיר את הסטודיו ולהתחבר ל-GitHub
-          </p>
-        </div>
-
-        <!-- Awake State: GitHub PAT Input Pill -->
-        <form id="pat-pill-form" class="hidden w-full max-w-md mx-auto liquid-pill rounded-full p-1.5 flex items-center gap-1.5 sm:gap-2">
-          <div class="pr-2.5 sm:pr-3 text-zinc-400 shrink-0">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-            </svg>
-          </div>
+        <!-- Awake State: Compact Liquid Glass Lock-Placeholder Pill -->
+        <form id="pat-pill-form" class="hidden w-full max-w-[132px] mx-auto liquid-pill rounded-full p-1 flex items-center justify-center relative">
           <input
             id="pat-input"
             type="password"
             dir="ltr"
             autocomplete="off"
-            placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-            class="flex-1 min-w-0 bg-transparent border-none text-sm font-mono text-white placeholder-zinc-500 focus:outline-none px-1.5 sm:px-2 py-2"
+            aria-label="GitHub Personal Access Token"
+            oninput="togglePatLockPlaceholder()"
+            class="w-full bg-transparent border-none text-xs font-mono text-white text-center focus:outline-none px-3 py-1.5 relative z-10"
           />
-          <button
-            type="submit"
-            id="pat-submit-btn"
-            class="liquid-btn-primary px-4 sm:px-5 py-2.5 rounded-full font-semibold text-xs sm:text-sm shrink-0 cursor-pointer"
-          >
-            חיבור
-          </button>
+          <span id="pat-lock-placeholder" class="pointer-events-none absolute inset-0 flex items-center justify-center text-white/70 transition-opacity duration-200">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </span>
         </form>
 
-        <!-- Ready State: App Password Provisioning Pill -->
-        <form id="provision-pill-form" class="hidden w-full max-w-lg mx-auto">
-          <div class="liquid-pill rounded-full p-1.5 flex items-center gap-1.5 sm:gap-2">
-            <div class="pr-2.5 sm:pr-3.5 text-zinc-300 shrink-0">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-              </svg>
-            </div>
-            <input
-              id="app-password-input"
-              type="password"
-              dir="ltr"
-              autocomplete="new-password"
-              placeholder="סיסמת הצפנה לאפליקציה..."
-              class="flex-1 min-w-0 bg-transparent border-none text-sm text-white placeholder-zinc-500 focus:outline-none px-1.5 sm:px-2 py-2.5 text-right"
-            />
-            <button
-              type="submit"
-              id="provision-submit-btn"
-              class="liquid-btn-primary px-4 sm:px-6 py-2.5 rounded-full font-bold text-xs sm:text-sm shrink-0 cursor-pointer"
-            >
-              צור אפליקציה
-            </button>
-          </div>
-          <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-zinc-500 px-2">
-            <span class="flex items-center gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-zinc-300"></span>
-              הצפנת AES-GCM-256
-            </span>
-            <span>•</span>
-            <span>PBKDF2 100K</span>
-            <span>•</span>
-            <span>GitHub Pages אוטומטי</span>
-          </div>
+        <!-- Ready State: Compact Liquid Glass App Password Pill -->
+        <form id="provision-pill-form" class="hidden w-full max-w-[132px] mx-auto liquid-pill rounded-full p-1 flex items-center justify-center relative">
+          <input
+            id="app-password-input"
+            type="password"
+            dir="ltr"
+            autocomplete="new-password"
+            aria-label="סיסמת הצפנה לאפליקציה"
+            oninput="toggleAppPassLockPlaceholder()"
+            class="w-full bg-transparent border-none text-xs font-mono text-white text-center focus:outline-none px-3 py-1.5 relative z-10"
+          />
+          <span id="app-pass-lock-placeholder" class="pointer-events-none absolute inset-0 flex items-center justify-center text-white/70 transition-opacity duration-200">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
+          </span>
         </form>
 
-        <!-- Building Progress Stepper -->
-        <div id="building-progress-card" class="hidden w-full max-w-md mx-auto content-surface rounded-3xl p-5 text-right mt-2">
-          <div class="flex items-center justify-between mb-3">
-            <span class="text-xs font-semibold text-zinc-200 flex items-center gap-2">
-              <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
-              מקים תשתית Full-Stack...
-            </span>
-            <span id="building-step-percent" class="text-xs font-mono text-zinc-400">0%</span>
+        <!-- Building Progress Bar Only -->
+        <div id="building-progress-card" class="hidden w-full max-w-[180px] mx-auto mt-2">
+          <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden backdrop-blur-md border border-white/15">
+            <div id="building-progress-bar" class="h-full bg-gradient-to-l from-amber-300 via-yellow-400 to-amber-500 rounded-full transition-all duration-500" style="width: 10%"></div>
           </div>
-          <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mb-3">
-            <div id="building-progress-bar" class="h-full bg-gradient-to-l from-white to-zinc-400 rounded-full transition-all duration-500" style="width: 10%"></div>
-          </div>
-          <p id="building-step-label" class="text-xs text-zinc-300 font-mono">מאתחל תהליך...</p>
         </div>
 
-        <!-- Provisioning Success Card -->
-        <div id="provision-result-card" class="hidden w-full max-w-xl mx-auto content-surface rounded-3xl p-6 text-right mt-2 border-emerald-500/30">
-          <div class="flex items-start justify-between gap-4 mb-4">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-300">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <div>
-                <h3 class="font-bold text-white text-base">האפליקציה נוצרה והוצפנה בהצלחה</h3>
-                <p id="result-slug-subtitle" class="text-xs font-mono text-emerald-300" dir="ltr">slug</p>
-              </div>
-            </div>
-            <button type="button" onclick="resetProvisionState()" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-300 cursor-pointer">
-              יצירה חדשה
-            </button>
-          </div>
-
-          <div class="space-y-2.5 text-xs">
-            <div class="bg-black/40 border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-2">
-              <span class="text-zinc-400 shrink-0">כתובת האפליקציה (Pages):</span>
-              <a id="result-pages-url" href="#" target="_blank" rel="noopener" dir="ltr" class="font-mono text-sky-300 hover:underline truncate">https://...</a>
-            </div>
-            <div class="bg-black/40 border border-white/10 rounded-2xl p-3 flex items-center justify-between gap-2">
-              <span class="text-zinc-400 shrink-0">מאגר Backend פרטי:</span>
-              <a id="result-backend-url" href="#" target="_blank" rel="noopener" dir="ltr" class="font-mono text-zinc-200 hover:underline truncate">repo_Backend</a>
-            </div>
-            <div class="bg-black/40 border border-white/10 rounded-2xl p-3">
-              <div class="flex items-center justify-between mb-1">
-                <span class="text-zinc-400">SHA-256 Salted Hash (לזיהוי מול AI):</span>
-                <button type="button" onclick="copyTextById('result-salted-hash', this)" class="text-sky-400 hover:text-sky-300 font-medium cursor-pointer">העתק</button>
-              </div>
-              <code id="result-salted-hash" dir="ltr" class="block font-mono text-[11px] text-emerald-200 break-all">...</code>
-            </div>
-          </div>
+        <!-- Provisioning Success: Only "יצירה חדשה" Button -->
+        <div id="provision-result-card" class="hidden mt-3 flex justify-center">
+          <button type="button" onclick="resetProvisionState()" class="glass-btn px-5 py-2 rounded-full text-xs font-medium text-white cursor-pointer">
+            יצירה חדשה
+          </button>
         </div>
       </div>
     </section>
@@ -880,7 +1077,6 @@
           <p class="text-xs sm:text-sm text-zinc-400">ניטור סטטוס GitHub Pages חי, עריכת <code class="text-sky-300 font-mono">index.html</code>, כינויים ומחיקה מצומדת</p>
         </div>
         <div class="flex items-center justify-between sm:justify-end gap-2.5">
-          <!-- Liquid Glass Grid Density Stepper (- / +) — visible on tablet/desktop where multi-column applies -->
           <div class="hidden md:inline-flex glass-toolbar-group" role="group" aria-label="שליטה בפריסת עמודות הכרטיסיות">
             <button
               type="button"
@@ -909,8 +1105,8 @@
             </button>
           </div>
 
-          <button type="button" onclick="loadRepositories(true)" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-white flex items-center gap-2 cursor-pointer">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <button type="button" onclick="loadRepositories(true, this)" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-white flex items-center gap-2 cursor-pointer">
+            <svg class="w-3.5 h-3.5 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
             </svg>
             רענן רשימה
@@ -924,10 +1120,16 @@
           <input
             id="repo-search-input"
             type="text"
+            dir="auto"
+            aria-label="חיפוש מאגרים"
             oninput="handleRepoSearchInput()"
-            placeholder="חיפוש לפי שם מאגר, slug או כינוי..."
             class="glass-input w-full rounded-full pr-4 pl-10 py-2.5 text-xs sm:text-sm"
           />
+          <span id="repo-search-glass-icon" class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 transition-opacity duration-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+            </svg>
+          </span>
           <button
             type="button"
             id="repo-search-clear-btn"
@@ -1010,7 +1212,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h2 class="text-xl sm:text-2xl font-bold text-white">הגדרות תשתית ועיצוב ספירה</h2>
-          <p class="text-xs sm:text-sm text-zinc-400">הגדרות מסונכרנות אוטומטית אל <code class="text-sky-300 font-mono" dir="ltr">GitHub_Automation_Studio_Backend/.studio-config.json</code></p>
+          <p class="text-xs sm:text-sm text-zinc-400">הגדרות מסונכרנות אוטומטית אל <code class="text-sky-300 font-mono" dir="ltr">app-zipvtj8_Backend/.studio-config.json</code></p>
         </div>
         <button type="button" onclick="saveStudioConfig(true)" id="save-settings-btn" class="liquid-btn-primary px-5 py-2.5 rounded-full font-semibold text-xs cursor-pointer">
           שמור וסנכרן לענן
@@ -1088,7 +1290,6 @@
             </button>
           </div>
 
-          <!-- Preset Pills -->
           <div class="flex flex-wrap gap-2">
             <button type="button" onclick="applyPresetPalette('obsidian')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-200 cursor-pointer">טיטניום כהה</button>
             <button type="button" onclick="applyPresetPalette('silver')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-200 cursor-pointer">כסף קפוא</button>
@@ -1096,10 +1297,8 @@
             <button type="button" onclick="applyPresetPalette('graphite')" class="glass-btn px-3 py-1.5 rounded-full text-xs text-zinc-300 cursor-pointer">גרפיט מט</button>
           </div>
 
-          <!-- 5 HEX Color Inputs -->
           <div id="palette-stops-container" class="grid grid-cols-5 gap-1.5 sm:gap-2.5 pt-1"></div>
 
-          <!-- iOS 27 Liquid Glass Optical Transparency Slider -->
           <div class="bg-black/40 border border-white/10 rounded-2xl p-4 space-y-2">
             <div class="flex items-center justify-between text-xs">
               <span class="font-semibold text-white">שקיפות אופטית (Liquid Glass Lensing)</span>
@@ -1121,7 +1320,6 @@
             </div>
           </div>
 
-          <!-- Live Mini Sphere Preview -->
           <div class="bg-black/40 border border-white/10 rounded-2xl p-4 flex items-center justify-between">
             <div>
               <p class="text-xs font-semibold text-white">תצוגה מקדימה חיה</p>
@@ -1140,7 +1338,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h2 class="text-xl sm:text-2xl font-bold text-white">תיעוד ארכיטקטורה ואינטגרציית AI</h2>
-          <p class="text-xs sm:text-sm text-zinc-400">מסונכרן מול <code class="text-sky-300 font-mono" dir="ltr">GitHub_Automation_Studio_Backend/README.md</code></p>
+          <p class="text-xs sm:text-sm text-zinc-400">מסונכרן מול <code class="text-sky-300 font-mono" dir="ltr">README.md</code></p>
         </div>
         <div class="glass-toolbar-group">
           <button type="button" onclick="copyAiBuilderPrompt(this)" class="px-4 py-2 rounded-full text-xs font-medium text-sky-300 hover:bg-white/10 transition-all cursor-pointer">
@@ -1152,15 +1350,60 @@
         </div>
       </div>
 
-      <!-- Markdown Viewer -->
       <div id="docs-viewer-card" class="content-surface rounded-3xl p-6 sm:p-8 markdown-body"></div>
 
-      <!-- Markdown Editor -->
       <div id="docs-editor-card" class="hidden content-surface rounded-3xl p-6 space-y-4">
         <textarea id="docs-markdown-textarea" rows="16" dir="ltr" class="glass-input w-full rounded-2xl p-4 font-mono text-xs leading-relaxed"></textarea>
         <div class="flex justify-end gap-2">
           <button type="button" onclick="toggleDocsEditMode()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
           <button type="button" onclick="saveDocsReadme()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור ל-GitHub</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 6: USERS ENTITIES (tab-users)
+         ========================================================= -->
+    <section id="tab-users" class="tab-view pt-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-white">ניהול משתמשים</h2>
+          <p class="text-xs sm:text-sm text-zinc-400">יצירת ישויות משתמש עם שם ו-ID ייחודי בפורמט Base64 באורך 22 תווים</p>
+        </div>
+      </div>
+
+      <form id="create-user-entity-form" onsubmit="handleCreateUserEntity(event)" class="content-surface rounded-3xl p-5 sm:p-6 mb-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <input
+          id="user-entity-name-input"
+          type="text"
+          dir="auto"
+          required
+          placeholder="שם הישות / המשתמש"
+          class="glass-input flex-1 rounded-full px-4 py-2.5 text-sm"
+        />
+        <input
+          id="user-entity-avatar-input"
+          type="url"
+          dir="ltr"
+          placeholder="קישור לתמונה (URL אופציונלי)"
+          class="glass-input flex-1 rounded-full px-4 py-2.5 text-xs font-mono"
+        />
+        <button type="submit" class="liquid-btn-primary px-6 py-2.5 rounded-full font-semibold text-xs shrink-0 cursor-pointer">
+          צור ישות
+        </button>
+      </form>
+
+      <!-- Centered Top Sphere for Users Management Feedback -->
+      <div class="flex items-center justify-center mb-5">
+        <div id="usersSphereStage" class="users-sphere-stage" aria-hidden="true">
+          <canvas id="usersSphereBurstCanvas" width="240" height="240"></canvas>
+          <canvas id="usersLiquidSphere" width="120" height="120"></canvas>
+        </div>
+      </div>
+
+      <div id="users-entities-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div class="col-span-full content-surface rounded-3xl p-8 text-center text-zinc-500 text-xs">
+          עדיין לא נוצרו ישויות משתמש.
         </div>
       </div>
     </section>
@@ -1173,61 +1416,63 @@
     <div id="dock-pill-track" class="dock-pill">
       <div id="dock-indicator"></div>
 
-      <button type="button" data-tab="create" class="dock-tab-btn active">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9" />
-          <path stroke-linecap="round" d="M12 8v8m-4-4h8" />
-        </svg>
-        <span>יצירה</span>
+      <button type="button" id="dock-avatar-btn" data-tab="create" title="יצירה (לחיצה ארוכה להתנתקות)" aria-label="יצירה או התנתקות בלחיצה ארוכה" class="dock-tab-btn active">
+        <span class="dock-avatar-wrap">
+          <img id="dock-avatar-img" src="" alt="User Avatar" class="dock-avatar-img hidden" />
+          <span id="dock-avatar-fallback" class="dock-avatar-img flex items-center justify-center bg-white/10 text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+          </span>
+          <span class="dock-avatar-signout" aria-hidden="true">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+          </span>
+        </span>
       </button>
 
-      <button type="button" data-tab="repos" class="dock-tab-btn">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button type="button" data-tab="repos" title="מאגרים" aria-label="מאגרים" class="dock-tab-btn">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
         </svg>
-        <span>מאגרים</span>
       </button>
 
-      <button type="button" data-tab="logs" class="dock-tab-btn">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button type="button" data-tab="logs" title="לוגים" aria-label="לוגים" class="dock-tab-btn">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
-        <span>לוגים</span>
       </button>
 
-      <button type="button" data-tab="settings" class="dock-tab-btn">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button type="button" data-tab="settings" title="הגדרות" aria-label="הגדרות" class="dock-tab-btn">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
           <circle cx="12" cy="12" r="3" />
         </svg>
-        <span>הגדרות</span>
       </button>
 
-      <button type="button" data-tab="docs" class="dock-tab-btn">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button type="button" data-tab="docs" title="Docs" aria-label="Docs" class="dock-tab-btn">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
         </svg>
-        <span>Docs</span>
       </button>
 
-      <!-- Divider + Sign Out -->
-      <div class="h-5 w-px bg-white/15 mx-0.5 sm:mx-1 shrink-0"></div>
-      <button type="button" onclick="signOutStudio()" title="התנתק ונעל סטודיו" class="p-2 rounded-full text-zinc-400 hover:text-rose-400 hover:bg-rose-500/15 transition-all shrink-0 cursor-pointer">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+      <button type="button" data-tab="users" title="משתמשים" aria-label="משתמשים" class="dock-tab-btn">
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
         </svg>
       </button>
     </div>
   </nav>
 
   <!-- =========================================================
-       CUSTOM GLASS MODALS (Zero browser alert/confirm)
+       CUSTOM GLASS MODALS
        ========================================================= -->
   <div id="glass-modal-backdrop" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-3 sm:p-4 pb-[max(12px,env(safe-area-inset-bottom))]">
     <div id="glass-modal-box" class="liquid-glass rounded-3xl max-w-lg w-full max-h-[88dvh] overflow-y-auto p-5 sm:p-6 border border-white/15 shadow-2xl">
       <div class="flex items-center justify-between gap-2 mb-3">
         <h3 id="modal-title" class="text-base sm:text-lg font-bold text-white truncate">כותרת</h3>
-        <button type="button" onclick="closeModal()" class="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer">
+        <button type="button" id="modal-close-x-btn" onclick="closeModal()" class="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 shrink-0 cursor-pointer">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -1252,20 +1497,21 @@
      */
     const STORAGE_PAT_KEY = 'gh_automation_pat';
     const STUDIO_BACKEND_REPO = 'GitHub_Automation_Studio_Backend';
+    const STUDIO_CONFIG_CANDIDATE_REPOS = ['app-zipvtj8_Backend', 'GitHub_Automation_Studio_Backend'];
     const STUDIO_CONFIG_PATH = '.studio-config.json';
     const DEFAULT_WORKER_URL = 'https://spring-poetry-11f4.avivyl1234.workers.dev';
 
     const DEFAULT_PALETTES = {
       initial: ['#14151a', '#23262f', '#0d0e12', '#2e323d', '#181a20'],
-      awake:   ['#475569', '#94a3b8', '#334155', '#cbd5e1', '#1e293b'],
-      ready:   ['#1e293b', '#64748b', '#0f172a', '#94a3b8', '#38bdf8'],
-      building:['#334155', '#e2e8f0', '#1e293b', '#94a3b8', '#f8fafc'],
+      awake:   ['#181a20', '#272b36', '#101217', '#353a47', '#1c1f26'],
+      ready:   ['#0369a1', '#38bdf8', '#1d4ed8', '#7dd3fc', '#0284c7'],
+      building:['#78350f', '#facc15', '#451a03', '#fde047', '#f59e0b'],
       success: ['#065f46', '#34d399', '#0f172a', '#6ee7b7', '#1e293b'],
       error:   ['#881337', '#fb7185', '#18181b', '#e11d48', '#27272a']
     };
 
     const PRESET_READY_PALETTES = {
-      obsidian: ['#1e293b', '#64748b', '#0f172a', '#94a3b8', '#38bdf8'],
+      obsidian: ['#0369a1', '#38bdf8', '#1d4ed8', '#7dd3fc', '#0284c7'],
       silver:   ['#3f3f46', '#a1a1aa', '#18181b', '#e4e4e7', '#71717a'],
       arctic:   ['#0f172a', '#38bdf8', '#1e293b', '#bae6fd', '#64748b'],
       graphite: ['#18181b', '#52525b', '#09090b', '#71717a', '#27272a']
@@ -1288,10 +1534,11 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 `;
 
     const state = {
-      sphereMode: 'initial', // initial | awake | ready | building | success | error
+      sphereMode: 'initial',
       activeTab: 'create',
       pat: localStorage.getItem(STORAGE_PAT_KEY) || '',
-      user: null, // { login, avatar_url, name }
+      user: null,
+      activeConfigRepo: STUDIO_BACKEND_REPO,
       config: {
         workerUrl: DEFAULT_WORKER_URL,
         backendTemplateRepo: '_Template_Backend',
@@ -1299,27 +1546,37 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         readyPalette: [...DEFAULT_PALETTES.ready],
         glassTransparency: 0.42,
         repoGridCols: 2,
-        repoAliases: {}
+        repoAliases: {},
+        userEntities: [],
+        customPalettes: {
+          initial: [...DEFAULT_PALETTES.initial],
+          awake: [...DEFAULT_PALETTES.awake],
+          ready: [...DEFAULT_PALETTES.ready],
+          building: [...DEFAULT_PALETTES.building],
+          success: [...DEFAULT_PALETTES.success],
+          error: [...DEFAULT_PALETTES.error]
+        }
       },
       configSha: null,
-      readmeContent: DEFAULT_README_MD,
       readmeSha: null,
+      readmeContent: DEFAULT_README_MD,
       repos: [],
-      repoFilter: 'all',
       pagesStatuses: {},
+      repoFilter: 'all',
       logs: [],
-      rateLimitRemaining: '—',
-      lastCfRay: '—'
+      rateLimitRemaining: null,
+      lastCfRay: null,
+      userEntities: []
     };
 
     /**
      * ============================================================================
-     * 2. TELEMETRY & STRUCTURED DIAGNOSTICS LOGGER
+     * 2. TELEMETRY & STRUCTURED LOGGING ENGINE
      * ============================================================================
      */
-    function addLog({ level = 'info', source = 'STUDIO', action = '', status = null, durationMs = null, cfRay = null, details = '' }) {
+    function addLog({ level = 'info', source = 'SYSTEM', action = '', status = null, durationMs = null, cfRay = null, details = '' }) {
       const entry = {
-        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         timestamp: new Date().toISOString(),
         level,
         source,
@@ -1336,45 +1593,38 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
     }
 
     function renderLogs() {
+      const listEl = document.getElementById('logs-list');
       const totalEl = document.getElementById('stat-total-logs');
       const rateEl = document.getElementById('stat-rate-limit');
       const rayEl = document.getElementById('stat-cf-ray');
       const errEl = document.getElementById('stat-error-count');
-      const listEl = document.getElementById('logs-list');
+
+      if (totalEl) totalEl.textContent = String(state.logs.length);
+      if (rateEl) rateEl.textContent = state.rateLimitRemaining !== null ? String(state.rateLimitRemaining) : '—';
+      if (rayEl) rayEl.textContent = state.lastCfRay || '—';
+      if (errEl) errEl.textContent = String(state.logs.filter(l => l.level === 'error').length);
 
       if (!listEl) return;
-
-      const errorCount = state.logs.filter(l => l.level === 'error').length;
-      if (totalEl) totalEl.textContent = String(state.logs.length);
-      if (rateEl) rateEl.textContent = String(state.rateLimitRemaining);
-      if (rayEl) rayEl.textContent = state.lastCfRay || '—';
-      if (errEl) errEl.textContent = String(errorCount);
-
       if (!state.logs.length) {
-        listEl.innerHTML = `<div class="text-center text-zinc-500 py-8">אין רשומות לוג עדיין.</div>`;
+        listEl.innerHTML = '<div class="text-center text-zinc-500 py-8">אין רשומות לוג עדיין.</div>';
         return;
       }
 
       listEl.innerHTML = state.logs.map(log => {
-        const badgeColor =
-          log.level === 'error' ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' :
-          log.level === 'success' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' :
-          'bg-sky-500/15 text-sky-300 border-sky-500/25';
+        const color =
+          log.level === 'error' ? 'text-rose-400 border-rose-500/20 bg-rose-500/5' :
+          log.level === 'success' ? 'text-emerald-300 border-emerald-500/20 bg-emerald-500/5' :
+          'text-zinc-300 border-white/10 bg-white/[0.02]';
         const timeStr = new Date(log.timestamp).toLocaleTimeString('he-IL', { hour12: false });
-
         return `
-          <div class="bg-black/40 border border-white/10 rounded-2xl p-3 flex flex-col gap-1" dir="ltr">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeColor}">${escapeHtml(log.source)}</span>
-                <span class="text-zinc-200 font-semibold">${escapeHtml(log.action)}</span>
-              </div>
-              <div class="flex items-center gap-2 text-[11px] text-zinc-400">
-                ${log.status ? `<span>HTTP ${log.status}</span>` : ''}
-                ${log.durationMs !== null ? `<span>${log.durationMs}ms</span>` : ''}
-                ${log.cfRay ? `<span class="text-sky-300">Ray: ${escapeHtml(log.cfRay)}</span>` : ''}
-                <span>${timeStr}</span>
-              </div>
+          <div class="rounded-2xl border p-3 ${color} flex flex-col gap-1" dir="ltr">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="font-bold">[${escapeHtml(timeStr)}] [${escapeHtml(log.source)}] ${escapeHtml(log.action)}</span>
+              <span class="text-zinc-400">
+                ${log.status ? `HTTP ${log.status}` : ''}
+                ${log.durationMs !== null ? ` • ${log.durationMs}ms` : ''}
+                ${log.cfRay ? ` • Ray:${escapeHtml(log.cfRay)}` : ''}
+              </span>
             </div>
             ${log.details ? `<div class="text-[11px] text-zinc-400 break-all">${escapeHtml(log.details)}</div>` : ''}
           </div>
@@ -1382,36 +1632,468 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       }).join('');
     }
 
-    function exportLogsJson() {
-      const payload = JSON.stringify({
-        exportedAt: new Date().toISOString(),
-        owner: state.user?.login || null,
-        rateLimitRemaining: state.rateLimitRemaining,
-        lastCfRay: state.lastCfRay,
-        logs: state.logs
-      }, null, 2);
-
-      const blob = new Blob([payload], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `autogit-telemetry-${Date.now()}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showToast('קובץ הלוגים יוצא בהצלחה', 'success');
-    }
-
     function clearLogs() {
       state.logs = [];
       renderLogs();
-      showToast('הלוגים נוקו', 'info');
+    }
+
+    function exportLogsJson() {
+      const blob = new Blob([JSON.stringify(state.logs, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `autogit-logs-${Date.now()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     /**
      * ============================================================================
-     * 3. 3D-SHADED LIQUID SPHERE ENGINE & PARTICLE BURST
+     * 3. USER ENTITIES & MULTI-USER REPO PAIR ASSIGNMENT
+     * ============================================================================
+     */
+    function getUserLinkedRepos(u) {
+      if (!u || typeof u !== 'object') return [];
+      const arr = Array.isArray(u.linkedRepos) ? u.linkedRepos : [];
+      const single = typeof u.linkedRepo === 'string' && u.linkedRepo.trim() ? [u.linkedRepo.trim()] : [];
+      return Array.from(new Set([...arr, ...single].map(s => String(s || '').trim()).filter(Boolean)));
+    }
+
+    function normalizeUserEntity(u) {
+      const repos = getUserLinkedRepos(u);
+      const cleanAvatar = typeof u.avatarUrl === 'string' ? u.avatarUrl.trim() : '';
+      return {
+        ...u,
+        avatarUrl: cleanAvatar,
+        linkedRepos: repos,
+        linkedRepo: repos[0] || ''
+      };
+    }
+
+    function syncUserEntitiesWithConfig(persist = true) {
+      const normalized = Array.isArray(state.userEntities)
+        ? state.userEntities
+            .filter(u => u && typeof u.id === 'string' && typeof u.name === 'string')
+            .map(normalizeUserEntity)
+        : [];
+      state.userEntities = normalized;
+      state.config.userEntities = normalized.map(normalizeUserEntity);
+      if (persist && state.user) {
+        saveStudioConfig(false);
+      }
+    }
+
+    function generateBase64Id22() {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) {
+        bin += String.fromCharCode(bytes[i]);
+      }
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, 22);
+    }
+
+    function handleCreateUserEntity(event) {
+      event.preventDefault();
+      const input = document.getElementById('user-entity-name-input');
+      const avatarInput = document.getElementById('user-entity-avatar-input');
+      const name = (input?.value || '').trim();
+      const rawAvatar = (avatarInput?.value || '').trim();
+      if (!name) {
+        triggerUsersSphereError();
+        return;
+      }
+
+      if (rawAvatar && !/^https?:\/\/\S+$/i.test(rawAvatar)) {
+        triggerUsersSphereError();
+        avatarInput?.focus();
+        return;
+      }
+
+      const normalizedName = name.toLowerCase();
+      const exists = state.userEntities.some(
+        u => typeof u?.name === 'string' && u.name.trim().toLowerCase() === normalizedName
+      );
+      if (exists) {
+        triggerUsersSphereError();
+        input?.focus();
+        return;
+      }
+
+      const entity = {
+        id: generateBase64Id22(),
+        name,
+        avatarUrl: rawAvatar,
+        createdAt: Date.now(),
+        linkedRepos: [],
+        linkedRepo: ''
+      };
+      state.userEntities.unshift(entity);
+      if (input) input.value = '';
+      if (avatarInput) avatarInput.value = '';
+      renderUserEntities();
+      syncUserEntitiesWithConfig(true);
+      triggerUsersSphereSuccess();
+    }
+
+    function getRepoDisplayLabel(repoName) {
+      if (!repoName) return '';
+      const baseSlug = typeof getBaseSlug === 'function' ? getBaseSlug(repoName) : null;
+      const alias = state.config.repoAliases?.[repoName] || (baseSlug ? state.config.repoAliases?.[baseSlug] : '') || '';
+      return alias ? `${alias} (${repoName})` : repoName;
+    }
+
+    function openAssignUserToPairModal(baseSlug) {
+      const pairLabel = state.config.repoAliases?.[baseSlug] || baseSlug;
+
+      if (!state.userEntities.length) {
+        openModal({
+          title: `שיוך משתמשים לזוג — ${pairLabel}`,
+          bodyHtml: `
+            <p class="text-xs text-zinc-400">עדיין לא נוצרו משתמשים. צור משתמש בלשונית המשתמשים כדי לשייך אותו לזוג.</p>
+          `,
+          footerHtml: `
+            <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">סגור</button>
+          `
+        });
+        return;
+      }
+
+      const assignedUsers = state.userEntities.filter(u => getUserLinkedRepos(u).includes(baseSlug));
+      const selectedUserIds = new Set(assignedUsers.map(u => u.id));
+
+      const renderUserRows = () => {
+        const listEl = document.getElementById('ios27-assign-users-list');
+        const countEl = document.getElementById('ios27-assign-selected-count');
+        if (countEl) {
+          countEl.textContent = selectedUserIds.size === 0
+            ? 'לא נבחרו משתמשים'
+            : selectedUserIds.size === 1
+            ? 'משתמש 1 נבחר'
+            : `${selectedUserIds.size} משתמשים נבחרו`;
+        }
+        if (!listEl) return;
+
+        listEl.innerHTML = state.userEntities.map(u => {
+          const isSelected = selectedUserIds.has(u.id);
+          const reposList = getUserLinkedRepos(u);
+          const countLabel = reposList.length === 0
+            ? 'ללא מאגרים משויכים'
+            : reposList.length === 1
+            ? 'מאגר 1 משויך'
+            : `${reposList.length} מאגרים משויכים`;
+
+          const avatarHtml = u.avatarUrl
+            ? `<img src="${escapeAttr(u.avatarUrl)}" alt="${escapeAttr(u.name)}" class="w-11 h-11 rounded-full object-cover border border-white/25 shadow-inner" />`
+            : `<div class="w-11 h-11 rounded-full flex items-center justify-center relative overflow-hidden border border-white/25 bg-gradient-to-br from-white/20 via-sky-400/15 to-white/5 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45)]">
+                 <svg class="w-5 h-5 text-white/80" fill="none" stroke="currentColor" stroke-width="1.85" viewBox="0 0 24 24">
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                 </svg>
+               </div>`;
+
+          return `
+            <div
+              data-user-id="${escapeAttr(u.id)}"
+              class="ios27-user-pick-row group flex items-center justify-between gap-3 p-3 rounded-[22px] border transition-all duration-200 cursor-pointer select-none ${
+                isSelected
+                  ? 'bg-white/[0.13] border-sky-300/45 shadow-[0_10px_28px_-10px_rgba(56,189,248,0.45),inset_0_1px_0_rgba(255,255,255,0.38)]'
+                  : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+              }"
+            >
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="relative shrink-0">
+                  ${avatarHtml}
+                  <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full border-2 border-[#0e1017] ${isSelected ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]' : 'bg-zinc-600'}"></span>
+                </div>
+                <div class="min-w-0">
+                  <div class="font-semibold text-sm text-white truncate">${escapeHtml(u.name)}</div>
+                  <div class="flex items-center gap-2 mt-0.5">
+                    <span class="text-[11px] text-zinc-400 truncate">${escapeHtml(countLabel)}</span>
+                    <span class="text-[10px] font-mono text-sky-300/80 truncate" dir="ltr">${escapeHtml(u.id.slice(0, 8))}…</span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                aria-label="${isSelected ? 'הסר שיוך' : 'שייך משתמש'}"
+                class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all duration-200 ${
+                  isSelected
+                    ? 'bg-emerald-400 text-zinc-950 shadow-[0_0_16px_rgba(52,211,153,0.55),inset_0_1px_0_rgba(255,255,255,0.8)] scale-105'
+                    : 'liquid-pill text-white group-hover:scale-105'
+                }"
+              >
+                ${isSelected
+                  ? `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>`
+                  : `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 5v14m-7-7h14" /></svg>`
+                }
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.ios27-user-pick-row').forEach(row => {
+          row.onclick = () => {
+            const clickedId = row.getAttribute('data-user-id') || '';
+            if (!clickedId) return;
+            if (selectedUserIds.has(clickedId)) {
+              selectedUserIds.delete(clickedId);
+            } else {
+              selectedUserIds.add(clickedId);
+            }
+            renderUserRows();
+          };
+        });
+      };
+
+      openModal({
+        title: `שיוך משתמשים לזוג — ${pairLabel}`,
+        bodyHtml: `
+          <div class="space-y-3">
+            <div class="flex items-center justify-between text-xs text-zinc-400 px-1">
+              <span>בחר משתמשים לזוג <span class="font-mono text-zinc-200" dir="ltr">${escapeHtml(baseSlug)}</span></span>
+              <span id="ios27-assign-selected-count" class="text-[11px] font-medium text-sky-300"></span>
+            </div>
+            <div id="ios27-assign-users-list" class="space-y-2 max-h-[52dvh] overflow-y-auto pr-0.5"></div>
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+          <button type="button" id="save-pair-user-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור שיוכים</button>
+        `
+      });
+
+      renderUserRows();
+
+      document.getElementById('save-pair-user-btn').onclick = () => {
+        state.userEntities = state.userEntities.map(u => {
+          const existing = getUserLinkedRepos(u);
+          const shouldBeLinked = selectedUserIds.has(u.id);
+          const nextRepos = shouldBeLinked
+            ? Array.from(new Set([...existing, baseSlug]))
+            : existing.filter(r => r !== baseSlug);
+          return normalizeUserEntity({
+            ...u,
+            linkedRepos: nextRepos,
+            linkedRepo: nextRepos[0] || ''
+          });
+        });
+
+        renderUserEntities();
+        renderRepositoriesList();
+        syncUserEntitiesWithConfig(true);
+        closeModal();
+        showToast(
+          selectedUserIds.size > 0
+            ? `שויכו ${selectedUserIds.size} משתמשים לזוג ${pairLabel}`
+            : `כל השיוכים הוסרו מהזוג ${pairLabel}`,
+          selectedUserIds.size > 0 ? 'success' : 'info'
+        );
+      };
+    }
+
+    function unlinkRepoFromUserEntity(entityId, repoKey) {
+      state.userEntities = state.userEntities.map(u => {
+        if (u.id !== entityId) return u;
+        const nextRepos = getUserLinkedRepos(u).filter(r => r !== repoKey);
+        return normalizeUserEntity({
+          ...u,
+          linkedRepos: nextRepos,
+          linkedRepo: nextRepos[0] || ''
+        });
+      });
+      renderUserEntities();
+      renderRepositoriesList();
+      syncUserEntitiesWithConfig(true);
+      showToast('השיוך הוסר', 'info');
+    }
+
+    function openUserAvatarModal(entityId) {
+      const entity = state.userEntities.find(u => u.id === entityId);
+      if (!entity) return;
+
+      openModal({
+        title: `תמונת משתמש — ${entity.name}`,
+        bodyHtml: `
+          <div class="space-y-3">
+            <p class="text-xs text-zinc-400">הדבק קישור ישיר לתמונה (<span class="font-mono text-zinc-200" dir="ltr">https://...</span>) או השאר ריק להסרה.</p>
+            <input
+              id="user-avatar-modal-input"
+              type="url"
+              dir="ltr"
+              value="${escapeAttr(entity.avatarUrl || '')}"
+              placeholder="https://example.com/avatar.png"
+              class="glass-input w-full rounded-2xl px-4 py-2.5 text-xs font-mono"
+            />
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+          <button type="button" id="save-user-avatar-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור תמונה</button>
+        `
+      });
+
+      setTimeout(() => document.getElementById('user-avatar-modal-input')?.focus(), 80);
+
+      document.getElementById('save-user-avatar-btn').onclick = () => {
+        const val = (document.getElementById('user-avatar-modal-input')?.value || '').trim();
+        if (val && !/^https?:\/\/\S+$/i.test(val)) {
+          showToast('יש להזין קישור תקין המתחיל ב-http:// או https://', 'error');
+          return;
+        }
+        state.userEntities = state.userEntities.map(u =>
+          u.id === entityId ? normalizeUserEntity({ ...u, avatarUrl: val }) : u
+        );
+        renderUserEntities();
+        syncUserEntitiesWithConfig(true);
+        closeModal();
+        showToast(val ? 'תמונת המשתמש עודכנה' : 'תמונת המשתמש הוסרה', 'success');
+      };
+    }
+
+    function deleteUserEntity(entityId) {
+      const target = state.userEntities.find(u => u.id === entityId);
+      if (!target) return;
+      const linkedCount = getUserLinkedRepos(target).length;
+
+      openModal({
+        title: `מחיקת משתמש — ${target.name}`,
+        bodyHtml: `
+          <div class="space-y-2.5 text-xs text-zinc-300">
+            <p>האם למחוק לצמיתות את המשתמש <strong class="text-white">${escapeHtml(target.name)}</strong> (<span class="font-mono text-sky-300" dir="ltr">${escapeHtml(target.id)}</span>)?</p>
+            ${linkedCount > 0 ? `<p class="text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-2xl px-3 py-2">שים לב: למשתמש זה משויכים ${linkedCount} מאגרים שיוסרו משיוך.</p>` : ''}
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+          <button type="button" id="confirm-delete-user-entity-btn" class="px-5 py-2 rounded-full font-semibold text-xs bg-rose-600 hover:bg-rose-500 text-white transition-all cursor-pointer">מחק משתמש</button>
+        `
+      });
+
+      document.getElementById('confirm-delete-user-entity-btn').onclick = () => {
+        state.userEntities = state.userEntities.filter(u => u.id !== entityId);
+        renderUserEntities();
+        renderRepositoriesList();
+        syncUserEntitiesWithConfig(true);
+        closeModal();
+        showToast('המשתמש נמחק בהצלחה', 'info');
+      };
+    }
+
+    function renderUserEntities() {
+      const container = document.getElementById('users-entities-list');
+      if (!container) return;
+
+      if (!state.userEntities.length) {
+        container.innerHTML = `
+          <div class="col-span-full content-surface rounded-3xl p-8 text-center text-zinc-500 text-xs">
+            עדיין לא נוצרו ישויות משתמש.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.userEntities.map(u => {
+        const linkedReposList = getUserLinkedRepos(u);
+        const avatarBlock = u.avatarUrl
+          ? `<div class="relative w-11 h-11 rounded-full shrink-0 overflow-hidden border border-white/25 bg-white/5">
+               <img
+                 src="${escapeAttr(u.avatarUrl)}"
+                 alt="${escapeAttr(u.name)}"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                 class="w-full h-full object-cover"
+               />
+               <div style="display:none" class="w-full h-full items-center justify-center bg-gradient-to-br from-white/20 via-sky-400/15 to-white/5 text-white/80">
+                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.85" viewBox="0 0 24 24">
+                   <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                 </svg>
+               </div>
+             </div>`
+          : `<div class="w-11 h-11 rounded-full shrink-0 flex items-center justify-center border border-white/20 bg-gradient-to-br from-white/15 via-sky-400/10 to-white/5 text-white/75">
+               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.85" viewBox="0 0 24 24">
+                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+               </svg>
+             </div>`;
+
+        const linkedBadgesHtml = linkedReposList.length
+          ? `<div class="flex flex-wrap items-center gap-1.5 mt-2">
+              ${linkedReposList.map(repoKey => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 max-w-full">
+                  <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                  </svg>
+                  <span class="truncate" dir="auto">${escapeHtml(getRepoDisplayLabel(repoKey))}</span>
+                  <button
+                    type="button"
+                    onclick="unlinkRepoFromUserEntity('${escapeAttr(u.id)}', '${escapeAttr(repoKey)}')"
+                    title="הסר שיוך מאגר זה"
+                    aria-label="הסר שיוך מאגר זה"
+                    class="text-emerald-200/80 hover:text-white transition-colors shrink-0 cursor-pointer"
+                  >
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </span>
+              `).join('')}
+            </div>`
+          : '';
+
+        return `
+        <div class="content-surface rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            ${avatarBlock}
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-white truncate">${escapeHtml(u.name)}</div>
+              <div class="text-xs font-mono text-sky-300 truncate mt-1" dir="ltr">${escapeHtml(u.id)}</div>
+              ${linkedBadgesHtml}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onclick="openUserAvatarModal('${escapeAttr(u.id)}')"
+              title="עדכן קישור לתמונה"
+              aria-label="עדכן קישור לתמונה"
+              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center ${u.avatarUrl ? 'text-emerald-300' : 'text-zinc-300'} hover:text-white shrink-0 cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                <circle cx="8.5" cy="10" r="1.5" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 16l-5-5-4 4-2.5-2.5L3 19" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onclick="openUserEntityCreatedModal('${escapeAttr(u.id)}')"
+              title="מועד יצירת המשתמש"
+              aria-label="מועד יצירת המשתמש"
+              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center text-sky-300 hover:text-white shrink-0 cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onclick="deleteUserEntity('${escapeAttr(u.id)}')"
+              aria-label="מחק ישות"
+              class="glass-btn w-9 h-9 rounded-full flex items-center justify-center text-rose-400 hover:bg-rose-500/15 shrink-0 cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+
+    /**
+     * ============================================================================
+     * 4. 3D-SHADED LIQUID SPHERE ENGINE & PARTICLE BURST
      * ============================================================================
      */
     function hexToRgb(hex) {
@@ -1427,9 +2109,12 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
     const headerMiniCanvas = document.getElementById('headerMiniSphere');
     const headerMiniCtx = headerMiniCanvas ? headerMiniCanvas.getContext('2d') : null;
     const settingsPreviewCanvas = document.getElementById('settingsPreviewSphere');
-const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getContext('2d') : null;
+    const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getContext('2d') : null;
+    const usersSphereCanvas = document.getElementById('usersLiquidSphere');
+    const usersSphereCtx = usersSphereCanvas ? usersSphereCanvas.getContext('2d') : null;
+    const usersBurstCanvas = document.getElementById('usersSphereBurstCanvas');
+    const usersBurstCtx = usersBurstCanvas ? usersBurstCanvas.getContext('2d') : null;
 
-// Offscreen shader buffer (116x116 for crisp 60fps 3D fluid ray-shaded rendering)
     const SHADER_SIZE = 116;
     const offscreenCanvas = document.createElement('canvas');
     offscreenCanvas.width = SHADER_SIZE;
@@ -1437,7 +2122,6 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
     const offscreenCtx = offscreenCanvas.getContext('2d');
     const shaderImgData = offscreenCtx.createImageData(SHADER_SIZE, SHADER_SIZE);
 
-    // 5 Fibonacci Sphere Anchor Directions
     const FIB_DIRS = (() => {
       const dirs = [];
       const goldenAngle = Math.PI * (3 - Math.sqrt(5));
@@ -1467,8 +2151,101 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
       particles: [],
       shockwaveRadius: 0,
       shockwaveAlpha: 0,
-      lastFaviconSync: 0
+      lastFaviconSync: 0,
+      usersMode: 'neutral',
+      usersCurrentColors: DEFAULT_PALETTES.initial.map(hexToRgb),
+      usersTargetColors: DEFAULT_PALETTES.initial.map(hexToRgb),
+      usersParticles: [],
+      usersShockwaveRadius: 0,
+      usersShockwaveAlpha: 0,
+      usersResetTimer: null
     };
+
+    function getNeutralPaletteFromConfig() {
+      const initPal = Array.isArray(state.config.customPalettes?.initial) && state.config.customPalettes.initial.length >= 5
+        ? state.config.customPalettes.initial.slice(0, 5)
+        : null;
+      if (initPal) return initPal;
+
+      const awakePal = Array.isArray(state.config.customPalettes?.awake) && state.config.customPalettes.awake.length >= 5
+        ? state.config.customPalettes.awake.slice(0, 5)
+        : null;
+      if (awakePal) return awakePal;
+
+      if (Array.isArray(state.config.readyPalette) && state.config.readyPalette.length === 5) {
+        return state.config.readyPalette.slice(0, 5);
+      }
+      return DEFAULT_PALETTES.initial;
+    }
+
+    function setUsersSphereNeutral() {
+      sphereAnim.usersMode = 'neutral';
+      const neutralPal = getNeutralPaletteFromConfig();
+      sphereAnim.usersTargetColors = neutralPal.map(hexToRgb);
+    }
+
+    function triggerUsersSphereError() {
+      if (sphereAnim.usersResetTimer) {
+        clearTimeout(sphereAnim.usersResetTimer);
+        sphereAnim.usersResetTimer = null;
+      }
+      sphereAnim.usersMode = 'error';
+      const errPal = Array.isArray(state.config.customPalettes?.error) && state.config.customPalettes.error.length >= 5
+        ? state.config.customPalettes.error.slice(0, 5)
+        : DEFAULT_PALETTES.error;
+      sphereAnim.usersTargetColors = errPal.map(hexToRgb);
+
+      if (usersSphereCanvas) {
+        usersSphereCanvas.classList.remove('users-sphere-shake', 'users-sphere-puff');
+        void usersSphereCanvas.offsetWidth;
+        usersSphereCanvas.classList.add('users-sphere-shake');
+      }
+
+      sphereAnim.usersResetTimer = setTimeout(() => {
+        if (usersSphereCanvas) usersSphereCanvas.classList.remove('users-sphere-shake');
+        setUsersSphereNeutral();
+      }, 950);
+    }
+
+    function triggerUsersSphereSuccess() {
+      if (sphereAnim.usersResetTimer) {
+        clearTimeout(sphereAnim.usersResetTimer);
+        sphereAnim.usersResetTimer = null;
+      }
+      sphereAnim.usersMode = 'success';
+      const succPal = Array.isArray(state.config.customPalettes?.success) && state.config.customPalettes.success.length >= 5
+        ? state.config.customPalettes.success.slice(0, 5)
+        : DEFAULT_PALETTES.success;
+      sphereAnim.usersTargetColors = succPal.map(hexToRgb);
+
+      if (usersSphereCanvas) {
+        usersSphereCanvas.classList.remove('users-sphere-shake', 'users-sphere-puff');
+        void usersSphereCanvas.offsetWidth;
+        usersSphereCanvas.classList.add('users-sphere-puff');
+      }
+
+      sphereAnim.usersShockwaveRadius = 56;
+      sphereAnim.usersShockwaveAlpha = 0.85;
+      sphereAnim.usersParticles = [];
+      for (let i = 0; i < 28; i++) {
+        const angle = (Math.PI * 2 * i) / 28 + (Math.random() - 0.5) * 0.22;
+        const speed = 1.4 + Math.random() * 2.6;
+        sphereAnim.usersParticles.push({
+          x: 120 + Math.cos(angle) * 56,
+          y: 120 + Math.sin(angle) * 56,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: 1.6 + Math.random() * 2.0,
+          alpha: 0.92,
+          color: i % 2 === 0 ? '#6ee7b7' : '#34d399'
+        });
+      }
+
+      sphereAnim.usersResetTimer = setTimeout(() => {
+        if (usersSphereCanvas) usersSphereCanvas.classList.remove('users-sphere-puff');
+        setUsersSphereNeutral();
+      }, 1100);
+    }
 
     function triggerSuccessBurst() {
       sphereAnim.shockwaveRadius = 115;
@@ -1497,19 +2274,17 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
       if (!sphereAnim.isDragging) {
         sphereAnim.yaw += isBuilding ? 0.024 : sphereAnim.velYaw;
         sphereAnim.pitch += isBuilding ? 0.01 : sphereAnim.velPitch;
-        // Gently damp excess drag velocity back to calm ambient drift
         sphereAnim.velYaw += (0.0045 - sphereAnim.velYaw) * 0.03;
         sphereAnim.velPitch += (0.0015 - sphereAnim.velPitch) * 0.03;
       }
 
-      // Smoothly interpolate hover scale inside rAF (prevents CSS transform fighting)
       const targetHover = sphereAnim.isDragging ? 0.985 : (sphereAnim.isHovered ? 1.028 : 1.0);
       sphereAnim.hoverScale += (targetHover - sphereAnim.hoverScale) * 0.12;
 
-      // Smoothly interpolate 5-stop colors
       for (let c = 0; c < 5; c++) {
         for (let ch = 0; ch < 3; ch++) {
           sphereAnim.currentColors[c][ch] += (sphereAnim.targetColors[c][ch] - sphereAnim.currentColors[c][ch]) * 0.055;
+          sphereAnim.usersCurrentColors[c][ch] += (sphereAnim.usersTargetColors[c][ch] - sphereAnim.usersCurrentColors[c][ch]) * 0.14;
         }
       }
 
@@ -1521,7 +2296,6 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
       const cosY = Math.cos(sphereAnim.yaw), sinY = Math.sin(sphereAnim.yaw);
       const cosP = Math.cos(sphereAnim.pitch), sinP = Math.sin(sphereAnim.pitch);
 
-      // Drifting key light
       const lx = Math.cos(t * 0.5) * 0.55;
       const ly = -0.58 + Math.sin(t * 0.4) * 0.15;
       const lz = 0.72;
@@ -1542,17 +2316,14 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
           }
 
           const nz = Math.sqrt(Math.max(0, 1.0 - r2));
-          // Edge anti-aliasing
           const edgeAlpha = r2 > 0.94 ? Math.max(0, (1.0 - r2) / 0.06) : 1.0;
 
-          // Rotate 3D normal by pitch & yaw
           const y1 = ny * cosP - nz * sinP;
           const z1 = ny * sinP + nz * cosP;
           const rx = nx * cosY + z1 * sinY;
           const ry = y1;
           const rz = -nx * sinY + z1 * cosY;
 
-          // 3-octave trigonometric fBm fluid turbulence
           const w1 = Math.sin(rx * 3.1 + t * 1.1) * Math.cos(ry * 3.1 - t * 0.9) * Math.sin(rz * 3.1 + t * 0.7);
           const w2 = 0.5 * Math.sin(rx * 6.2 - t * 1.4 + w1 * 2.2) * Math.cos(rz * 5.8 + t * 1.2);
           const w3 = 0.25 * Math.cos(ry * 11.0 + t * 2.0 + w2 * 3.0);
@@ -1562,7 +2333,6 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
           const wy = ry - warp * 0.28;
           const wz = rz + warp * 0.31;
 
-          // Softmax blend across 5 Fibonacci anchors
           let wSum = 0;
           let cr = 0, cg = 0, cb = 0;
           for (let i = 0; i < 5; i++) {
@@ -1577,276 +2347,485 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
           cg /= wSum;
           cb /= wSum;
 
-          // Diffuse + Specular + Fresnel Rim Lighting
           const diff = Math.max(0.18, nx * lightDir[0] + ny * lightDir[1] + nz * lightDir[2]);
           const hx = lightDir[0];
           const hy = lightDir[1];
           const hz = lightDir[2] + 1.0;
           const hLen = Math.hypot(hx, hy, hz);
           const specDot = Math.max(0, (nx * hx + ny * hy + nz * hz) / hLen);
-          const spec = Math.pow(specDot, 28) * 165;
-          const fresnel = Math.pow(1.0 - nz, 3.0) * 95;
+          const spec = Math.pow(specDot, 36) * 0.72;
+          const fresnel = Math.pow(1.0 - nz, 2.8) * 0.55;
 
-          data[idx]     = Math.min(255, cr * (0.48 + diff * 0.75) + spec + fresnel * 0.65);
-          data[idx + 1] = Math.min(255, cg * (0.48 + diff * 0.75) + spec + fresnel * 0.85);
-          data[idx + 2] = Math.min(255, cb * (0.48 + diff * 0.75) + spec + fresnel);
+          const litR = Math.min(255, cr * diff * 1.15 + spec * 255 + fresnel * 195);
+          const litG = Math.min(255, cg * diff * 1.15 + spec * 255 + fresnel * 210);
+          const litB = Math.min(255, cb * diff * 1.15 + spec * 255 + fresnel * 235);
+
+          data[idx] = litR;
+          data[idx + 1] = litG;
+          data[idx + 2] = litB;
           data[idx + 3] = Math.round(edgeAlpha * 255);
         }
       }
 
       offscreenCtx.putImageData(shaderImgData, 0, 0);
 
-      // Draw Main Sphere
-      sphereCtx.clearRect(0, 0, sphereCanvas.width, sphereCanvas.height);
-      const breathe = (isBuilding ? 1 + Math.sin(t * 3.8) * 0.028 : 1 + Math.sin(t * 1.4) * 0.01) * sphereAnim.hoverScale;
-      const drawSize = sphereCanvas.width * breathe;
-      const offset = (sphereCanvas.width - drawSize) * 0.5;
-      sphereCtx.drawImage(offscreenCanvas, offset, offset, drawSize, drawSize);
+      const w = sphereCanvas.width;
+      const h = sphereCanvas.height;
+      sphereCtx.clearRect(0, 0, w, h);
+      sphereCtx.save();
+      sphereCtx.translate(w * 0.5, h * 0.5);
+      sphereCtx.scale(sphereAnim.hoverScale, sphereAnim.hoverScale);
+      sphereCtx.drawImage(offscreenCanvas, -w * 0.5, -h * 0.5, w, h);
+      sphereCtx.restore();
 
-      // Draw Mini Spheres (Header & Settings)
       if (headerMiniCtx) {
         headerMiniCtx.clearRect(0, 0, 44, 44);
         headerMiniCtx.drawImage(offscreenCanvas, 0, 0, 44, 44);
       }
+
       if (settingsPreviewCtx) {
         settingsPreviewCtx.clearRect(0, 0, 84, 84);
         settingsPreviewCtx.drawImage(offscreenCanvas, 0, 0, 84, 84);
       }
-      document.querySelectorAll('.pair-mini-sphere').forEach((cvs) => {
-        const ctx = cvs.getContext('2d');
-        if (!ctx) return;
-        ctx.clearRect(0, 0, cvs.width, cvs.height);
-        ctx.drawImage(offscreenCanvas, 0, 0, cvs.width, cvs.height);
-      });
 
-      // Draw Particle Burst & Shockwave on Success
-      burstCtx.clearRect(0, 0, burstCanvas.width, burstCanvas.height);
+      if (usersSphereCtx) {
+        usersSphereCtx.clearRect(0, 0, 120, 120);
+        usersSphereCtx.save();
+        usersSphereCtx.beginPath();
+        usersSphereCtx.arc(60, 60, 58, 0, Math.PI * 2);
+        usersSphereCtx.clip();
+
+        const uGrad = usersSphereCtx.createRadialGradient(38, 34, 8, 60, 60, 62);
+        const [r0, g0, b0] = sphereAnim.usersCurrentColors[0].map(Math.round);
+        const [r1, g1, b1] = sphereAnim.usersCurrentColors[1].map(Math.round);
+        const [r2, g2, b2] = sphereAnim.usersCurrentColors[2].map(Math.round);
+        const [r3, g3, b3] = sphereAnim.usersCurrentColors[3].map(Math.round);
+        uGrad.addColorStop(0, `rgb(${r3}, ${g3}, ${b3})`);
+        uGrad.addColorStop(0.35, `rgb(${r1}, ${g1}, ${b1})`);
+        uGrad.addColorStop(0.75, `rgb(${r0}, ${g0}, ${b0})`);
+        uGrad.addColorStop(1, `rgb(${r2}, ${g2}, ${b2})`);
+        usersSphereCtx.fillStyle = uGrad;
+        usersSphereCtx.fillRect(0, 0, 120, 120);
+
+        const swirlAngle = t * 0.85;
+        const blobX = 60 + Math.cos(swirlAngle) * 18;
+        const blobY = 60 + Math.sin(swirlAngle * 1.25) * 16;
+        const blobGrad = usersSphereCtx.createRadialGradient(blobX, blobY, 4, blobX, blobY, 42);
+        blobGrad.addColorStop(0, `rgba(${r3}, ${g3}, ${b3}, 0.55)`);
+        blobGrad.addColorStop(1, `rgba(${r1}, ${g1}, ${b1}, 0)`);
+        usersSphereCtx.fillStyle = blobGrad;
+        usersSphereCtx.fillRect(0, 0, 120, 120);
+
+        const specGrad = usersSphereCtx.createRadialGradient(42, 34, 2, 42, 34, 34);
+        specGrad.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+        specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        usersSphereCtx.fillStyle = specGrad;
+        usersSphereCtx.fillRect(0, 0, 120, 120);
+
+        usersSphereCtx.restore();
+      }
+
+      if (usersBurstCtx) {
+        usersBurstCtx.clearRect(0, 0, 240, 240);
+        if (sphereAnim.usersShockwaveAlpha > 0.01) {
+          usersBurstCtx.save();
+          usersBurstCtx.beginPath();
+          usersBurstCtx.arc(120, 120, sphereAnim.usersShockwaveRadius, 0, Math.PI * 2);
+          usersBurstCtx.strokeStyle = `rgba(110, 231, 183, ${sphereAnim.usersShockwaveAlpha.toFixed(3)})`;
+          usersBurstCtx.lineWidth = 2;
+          usersBurstCtx.stroke();
+          usersBurstCtx.restore();
+          sphereAnim.usersShockwaveRadius += 2.6;
+          sphereAnim.usersShockwaveAlpha *= 0.92;
+        }
+
+        for (let i = sphereAnim.usersParticles.length - 1; i >= 0; i--) {
+          const p = sphereAnim.usersParticles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.95;
+          p.vy *= 0.95;
+          p.alpha *= 0.93;
+          if (p.alpha < 0.02) {
+            sphereAnim.usersParticles.splice(i, 1);
+            continue;
+          }
+          usersBurstCtx.save();
+          usersBurstCtx.globalAlpha = p.alpha;
+          usersBurstCtx.fillStyle = p.color;
+          usersBurstCtx.beginPath();
+          usersBurstCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          usersBurstCtx.fill();
+          usersBurstCtx.restore();
+        }
+      }
+
+      const pairCanvases = document.querySelectorAll('.pair-mini-sphere');
+      for (let i = 0; i < pairCanvases.length; i++) {
+        const pCtx = pairCanvases[i].getContext('2d');
+        if (pCtx) {
+          pCtx.clearRect(0, 0, 36, 36);
+          pCtx.drawImage(offscreenCanvas, 0, 0, 36, 36);
+        }
+      }
+
+      burstCtx.clearRect(0, 0, 440, 440);
       if (sphereAnim.shockwaveAlpha > 0.01) {
         burstCtx.save();
         burstCtx.beginPath();
         burstCtx.arc(220, 220, sphereAnim.shockwaveRadius, 0, Math.PI * 2);
-        burstCtx.strokeStyle = `rgba(52, 211, 153, ${sphereAnim.shockwaveAlpha})`;
-        burstCtx.lineWidth = 3;
+        burstCtx.strokeStyle = `rgba(226, 232, 240, ${sphereAnim.shockwaveAlpha.toFixed(3)})`;
+        burstCtx.lineWidth = 2;
         burstCtx.stroke();
         burstCtx.restore();
-        sphereAnim.shockwaveRadius += 5.5;
-        sphereAnim.shockwaveAlpha *= 0.92;
+        sphereAnim.shockwaveRadius += 3.6;
+        sphereAnim.shockwaveAlpha *= 0.93;
       }
 
-      if (sphereAnim.particles.length) {
-        burstCtx.save();
-        burstCtx.globalCompositeOperation = 'lighter';
-        for (let i = sphereAnim.particles.length - 1; i >= 0; i--) {
-          const p = sphereAnim.particles[i];
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vx *= 0.96;
-          p.vy *= 0.96;
-          p.alpha -= 0.022;
-          if (p.alpha <= 0) {
-            sphereAnim.particles.splice(i, 1);
-            continue;
-          }
-          burstCtx.globalAlpha = p.alpha;
-          burstCtx.fillStyle = p.color;
-          burstCtx.beginPath();
-          burstCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-          burstCtx.fill();
+      for (let i = sphereAnim.particles.length - 1; i >= 0; i--) {
+        const p = sphereAnim.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        p.alpha *= 0.94;
+        if (p.alpha < 0.02) {
+          sphereAnim.particles.splice(i, 1);
+          continue;
         }
+        burstCtx.save();
+        burstCtx.globalAlpha = p.alpha;
+        burstCtx.fillStyle = p.color;
+        burstCtx.beginPath();
+        burstCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        burstCtx.fill();
         burstCtx.restore();
       }
 
-      // Sync Live Favicon & PWA Icon every ~1.2s
-      if (now - sphereAnim.lastFaviconSync > 1200) {
+      if (!sphereAnim.lastFaviconSync || now - sphereAnim.lastFaviconSync > 2500) {
         sphereAnim.lastFaviconSync = now;
-        syncDynamicFaviconAndManifest();
+        try {
+          const dataUrl = offscreenCanvas.toDataURL('image/png');
+          const fav = document.getElementById('dynamic-favicon');
+          const appleIcon = document.getElementById('dynamic-apple-icon');
+          if (fav) fav.href = dataUrl;
+          if (appleIcon) appleIcon.href = dataUrl;
+        } catch (_) {}
       }
 
       requestAnimationFrame(renderSphereFrame);
     }
 
-    function syncDynamicFaviconAndManifest() {
-      try {
-        const iconUrl = offscreenCanvas.toDataURL('image/png');
-        const fav = document.getElementById('dynamic-favicon');
-        const apple = document.getElementById('dynamic-apple-icon');
-        if (fav) fav.href = iconUrl;
-        if (apple) apple.href = iconUrl;
-
-        const manifestEl = document.getElementById('dynamic-manifest');
-        if (manifestEl && !manifestEl.dataset.initialized) {
-          manifestEl.dataset.initialized = '1';
-          const manifestObj = {
-            name: 'AutoGit Studio',
-            short_name: 'AutoGit',
-            start_url: '.',
-            display: 'standalone',
-            background_color: '#050507',
-            theme_color: '#050507',
-            icons: [{ src: iconUrl, sizes: '116x116', type: 'image/png' }]
-          };
-          const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-          manifestEl.href = URL.createObjectURL(blob);
-        }
-      } catch (_) {}
-    }
-
-    // Sphere Drag & Tap Interaction
     const sphereStageEl = document.getElementById('sphereStage');
-    sphereStageEl.addEventListener('pointerenter', () => {
-      sphereAnim.isHovered = true;
-    });
-    sphereStageEl.addEventListener('pointerleave', () => {
-      sphereAnim.isHovered = false;
-    });
-    sphereStageEl.addEventListener('pointerdown', (e) => {
-      sphereAnim.isDragging = true;
-      sphereAnim.dragMoved = false;
-      sphereAnim.lastX = e.clientX;
-      sphereAnim.lastY = e.clientY;
-    });
+    if (sphereStageEl) {
+      sphereStageEl.addEventListener('pointerenter', () => { sphereAnim.isHovered = true; });
+      sphereStageEl.addEventListener('pointerleave', () => { sphereAnim.isHovered = false; });
 
-    window.addEventListener('pointermove', (e) => {
-      if (!sphereAnim.isDragging) return;
-      const dx = e.clientX - sphereAnim.lastX;
-      const dy = e.clientY - sphereAnim.lastY;
-      if (Math.hypot(dx, dy) > 4) sphereAnim.dragMoved = true;
-      sphereAnim.yaw += dx * 0.011;
-      sphereAnim.pitch += dy * 0.011;
-      sphereAnim.velYaw = dx * 0.0025;
-      sphereAnim.velPitch = dy * 0.0025;
-      sphereAnim.lastX = e.clientX;
-      sphereAnim.lastY = e.clientY;
-    });
+      sphereStageEl.addEventListener('pointerdown', (e) => {
+        sphereAnim.isDragging = true;
+        sphereAnim.dragMoved = false;
+        sphereAnim.lastX = e.clientX;
+        sphereAnim.lastY = e.clientY;
+        try { sphereStageEl.setPointerCapture(e.pointerId); } catch (_) {}
+      });
 
-    window.addEventListener('pointerup', () => {
-      if (sphereAnim.isDragging && !sphereAnim.dragMoved) {
-        handleSphereTap();
-      }
-      sphereAnim.isDragging = false;
-    });
+      sphereStageEl.addEventListener('pointermove', (e) => {
+        if (!sphereAnim.isDragging) return;
+        const dx = e.clientX - sphereAnim.lastX;
+        const dy = e.clientY - sphereAnim.lastY;
+        if (Math.hypot(dx, dy) > 4) sphereAnim.dragMoved = true;
+        sphereAnim.velYaw = dx * 0.012;
+        sphereAnim.velPitch = dy * 0.012;
+        sphereAnim.yaw += sphereAnim.velYaw;
+        sphereAnim.pitch += sphereAnim.velPitch;
+        sphereAnim.lastX = e.clientX;
+        sphereAnim.lastY = e.clientY;
+      });
 
-    function handleSphereTap() {
-      if (state.sphereMode === 'initial') {
-        setSphereMode('awake');
-        setTimeout(() => document.getElementById('pat-input')?.focus(), 120);
-      } else if (state.sphereMode === 'awake') {
-        document.getElementById('pat-input')?.focus();
-      } else if (state.sphereMode === 'ready') {
-        document.getElementById('app-password-input')?.focus();
-      } else if (state.sphereMode === 'success' || state.sphereMode === 'error') {
-        setSphereMode('ready');
-      }
+      const endSphereDrag = (e) => {
+        if (!sphereAnim.isDragging) return;
+        const wasTap = !sphereAnim.dragMoved;
+        sphereAnim.isDragging = false;
+        try { sphereStageEl.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        if (wasTap) {
+          if (state.sphereMode === 'initial') {
+            setSphereMode('awake');
+            setTimeout(() => document.getElementById('pat-input')?.focus(), 120);
+          } else if (state.sphereMode === 'awake' || (state.sphereMode === 'error' && !state.user)) {
+            const rawPat = document.getElementById('pat-input')?.value.trim();
+            if (rawPat) {
+              authenticateWithPat(rawPat);
+            } else {
+              document.getElementById('pat-input')?.focus();
+            }
+          } else if (state.sphereMode === 'ready' || (state.sphereMode === 'error' && state.user)) {
+            const pass = document.getElementById('app-password-input')?.value || '';
+            if (pass.length >= 4) {
+              provisionFullStackApp(pass);
+            } else {
+              document.getElementById('app-password-input')?.focus();
+            }
+          }
+        }
+      };
+
+      sphereStageEl.addEventListener('pointerup', endSphereDrag);
+      sphereStageEl.addEventListener('pointercancel', endSphereDrag);
     }
 
-    /**
-     * ============================================================================
-     * 4. SPHERE STATE MACHINE & FLOATING BOTTOM DOCK CONTROLLER
-     * ============================================================================
-     */
     function setSphereMode(mode) {
       state.sphereMode = mode;
-      const paletteHexes = mode === 'ready' ? state.config.readyPalette : (DEFAULT_PALETTES[mode] || DEFAULT_PALETTES.initial);
-      sphereAnim.targetColors = paletteHexes.map(hexToRgb);
 
-      const titleEl = document.getElementById('sphere-state-title');
-      const descEl = document.getElementById('sphere-state-desc');
+      const stageEl = document.getElementById('sphereStage');
       const patForm = document.getElementById('pat-pill-form');
       const provForm = document.getElementById('provision-pill-form');
       const buildCard = document.getElementById('building-progress-card');
-      const resCard = document.getElementById('provision-result-card');
+      const resultCard = document.getElementById('provision-result-card');
       const dock = document.getElementById('floating-bottom-dock');
 
-      patForm.classList.add('hidden');
-      provForm.classList.add('hidden');
-      buildCard.classList.add('hidden');
-      resCard.classList.add('hidden');
-      dock.classList.remove('dock-awake', 'dock-ready');
+      stageEl?.classList.remove('sphere-awake');
+      patForm?.classList.add('hidden');
+      provForm?.classList.add('hidden');
+      buildCard?.classList.add('hidden');
+      resultCard?.classList.add('hidden');
 
       if (mode === 'initial') {
-        titleEl.textContent = 'מוכן להתחלה';
-        descEl.textContent = 'הקש על הספירה כדי להעיר את הסטודיו ולהתחבר ל-GitHub';
+        const initPalette = Array.isArray(state.config.customPalettes?.initial) && state.config.customPalettes.initial.length >= 5
+          ? state.config.customPalettes.initial.slice(0, 5)
+          : DEFAULT_PALETTES.initial;
+        sphereAnim.targetColors = initPalette.map(hexToRgb);
+        if (dock) dock.classList.remove('dock-awake', 'dock-ready');
       } else if (mode === 'awake') {
-        titleEl.textContent = 'הזדהות מול GitHub';
-        descEl.textContent = 'הזן Personal Access Token (נשמר מקומית בדפדפן בלבד)';
-        patForm.classList.remove('hidden');
-        dock.classList.add('dock-awake');
-      } else if (mode === 'ready') {
-        titleEl.textContent = 'סטודיו מוכן ליצירה';
-        descEl.textContent = 'הזן סיסמת הצפנה להקמת זוג מאגרי Full-Stack מוצפן ב-GitHub';
-        provForm.classList.remove('hidden');
-        dock.classList.add('dock-ready');
-        requestAnimationFrame(() => updateDockIndicator(true));
-      } else if (mode === 'building') {
-        titleEl.textContent = 'מקים תשתית Full-Stack';
-        descEl.textContent = 'משכפל תבניות, מצפין SALTED_VAULT ומפעיל GitHub Pages...';
-        buildCard.classList.remove('hidden');
-        dock.classList.add('dock-ready');
-      } else if (mode === 'success') {
-        titleEl.textContent = 'המערכת באוויר!';
-        descEl.textContent = 'זוג המאגרים הוקם והוצפן בהצלחה ללא שרת';
-        resCard.classList.remove('hidden');
-        dock.classList.add('dock-ready');
-        triggerSuccessBurst();
-      } else if (mode === 'error') {
-        titleEl.textContent = 'אירעה שגיאה';
-        descEl.textContent = 'בדוק את הפרטים או את הלוגים והקש על הספירה לניסיון חוזר';
-        if (state.user) {
-          dock.classList.add('dock-ready');
-        } else {
-          patForm.classList.remove('hidden');
+        const awakePalette = Array.isArray(state.config.customPalettes?.awake) && state.config.customPalettes.awake.length >= 5
+          ? state.config.customPalettes.awake.slice(0, 5)
+          : DEFAULT_PALETTES.awake;
+        sphereAnim.targetColors = awakePalette.map(hexToRgb);
+        patForm?.classList.remove('hidden');
+        if (dock) {
+          dock.classList.remove('dock-ready');
           dock.classList.add('dock-awake');
+        }
+      } else if (mode === 'ready') {
+        stageEl?.classList.add('sphere-awake');
+        const readyPalette = Array.isArray(state.config.readyPalette) && state.config.readyPalette.length === 5
+          ? state.config.readyPalette
+          : (Array.isArray(state.config.customPalettes?.ready) && state.config.customPalettes.ready.length === 5
+            ? state.config.customPalettes.ready
+            : DEFAULT_PALETTES.ready);
+        sphereAnim.targetColors = readyPalette.map(hexToRgb);
+        provForm?.classList.remove('hidden');
+        if (dock) {
+          dock.classList.remove('dock-awake');
+          dock.classList.add('dock-ready');
+          requestAnimationFrame(() => updateDockIndicator(true));
+        }
+      } else if (mode === 'building') {
+        const buildingPalette = Array.isArray(state.config.customPalettes?.building) && state.config.customPalettes.building.length >= 5
+          ? state.config.customPalettes.building.slice(0, 5)
+          : DEFAULT_PALETTES.building;
+        sphereAnim.targetColors = buildingPalette.map(hexToRgb);
+        buildCard?.classList.remove('hidden');
+      } else if (mode === 'success') {
+        const successPalette = Array.isArray(state.config.customPalettes?.success) && state.config.customPalettes.success.length >= 5
+          ? state.config.customPalettes.success.slice(0, 5)
+          : DEFAULT_PALETTES.success;
+        sphereAnim.targetColors = successPalette.map(hexToRgb);
+        triggerSuccessBurst();
+        resultCard?.classList.remove('hidden');
+      } else if (mode === 'error') {
+        const errorPalette = Array.isArray(state.config.customPalettes?.error) && state.config.customPalettes.error.length >= 5
+          ? state.config.customPalettes.error.slice(0, 5)
+          : DEFAULT_PALETTES.error;
+        sphereAnim.targetColors = errorPalette.map(hexToRgb);
+        if (state.user) {
+          stageEl?.classList.add('sphere-awake');
+          provForm?.classList.remove('hidden');
+        } else {
+          patForm?.classList.remove('hidden');
         }
       }
     }
 
-    function switchTab(tabId) {
+    function switchTab(tabId, slideDirPx = 0) {
       if (!state.user && tabId !== 'create') {
         showToast('יש להתחבר עם GitHub PAT תחילה', 'info');
         return;
       }
+      const prevTab = state.activeTab;
       state.activeTab = tabId;
 
       document.querySelectorAll('.tab-view').forEach(sec => {
-        sec.classList.toggle('active', sec.id === `tab-${tabId}`);
+        const isTarget = sec.id === `tab-${tabId}`;
+        if (isTarget) {
+          sec.style.setProperty('--slide-dir', `${slideDirPx}px`);
+          if (prevTab !== tabId) {
+            sec.classList.remove('active');
+            void sec.offsetWidth;
+          }
+          sec.classList.add('active');
+        } else {
+          sec.classList.remove('active');
+        }
       });
 
       document.querySelectorAll('.dock-tab-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === tabId);
+        const isActive = btn.dataset.tab === tabId;
+        btn.classList.toggle('active', isActive);
+        if (isActive && prevTab !== tabId) {
+          btn.classList.remove('icon-pop');
+          void btn.offsetWidth;
+          btn.classList.add('icon-pop');
+        }
       });
 
-      updateDockIndicator(false);
+      if (!dockPhysics.isScrubbing) {
+        updateDockIndicator(false);
+      }
 
       if (tabId === 'repos') {
         requestAnimationFrame(() => updateRepoFilterIndicator(true));
         if (!state.repos.length) loadRepositories(false);
       }
       if (tabId === 'settings') checkWorkerAndAppHealth();
+      if (tabId === 'users') {
+        setUsersSphereNeutral();
+        renderUserEntities();
+      }
+    }
+
+    const dockTrack = document.getElementById('dock-pill-track');
+    const dockIndicatorEl = document.getElementById('dock-indicator');
+    const dockButtons = Array.from(document.querySelectorAll('.dock-tab-btn'));
+
+    const dockPhysics = {
+      currentX: 0,
+      targetX: 0,
+      velX: 0,
+      currentW: 48,
+      targetW: 48,
+      stretchX: 1,
+      stretchY: 1,
+      rafId: null,
+      isScrubbing: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      axisLocked: null,
+      lastTickIdx: -1
+    };
+
+    let dockAudioCtx = null;
+    function triggerHapticTick() {
+      try {
+        if (navigator.vibrate) navigator.vibrate(6);
+      } catch (_) {}
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!dockAudioCtx) dockAudioCtx = new AudioCtx();
+        if (dockAudioCtx.state === 'suspended') dockAudioCtx.resume();
+        const osc = dockAudioCtx.createOscillator();
+        const gain = dockAudioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1450, dockAudioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(520, dockAudioCtx.currentTime + 0.018);
+        gain.gain.setValueAtTime(0.025, dockAudioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, dockAudioCtx.currentTime + 0.018);
+        osc.connect(gain);
+        gain.connect(dockAudioCtx.destination);
+        osc.start();
+        osc.stop(dockAudioCtx.currentTime + 0.02);
+      } catch (_) {}
+    }
+
+    function applyGaussianProximityMorph(fingerLocalX, active) {
+      const sigma = 44;
+      dockButtons.forEach(btn => {
+        const iconEl = btn.querySelector('.dock-avatar-wrap') || btn.querySelector('svg');
+        if (!iconEl) return;
+        if (!active) {
+          iconEl.style.transform = '';
+          return;
+        }
+        const center = btn.offsetLeft + btn.offsetWidth * 0.5;
+        const dist = fingerLocalX - center;
+        const g = Math.exp(-(dist * dist) / (2 * sigma * sigma));
+        const scale = 1 + g * 0.22;
+        const liftY = -g * 4.5;
+        const tiltDeg = Math.max(-9, Math.min(9, -(dist / sigma) * 7 * g));
+        iconEl.style.transform = `translate3d(0, ${liftY.toFixed(2)}px, 0) scale(${scale.toFixed(3)}) rotate(${tiltDeg.toFixed(2)}deg)`;
+      });
+    }
+
+    function stepDockPhysics() {
+      if (!dockIndicatorEl) {
+        dockPhysics.rafId = null;
+        return;
+      }
+
+      const stiffness = dockPhysics.isScrubbing ? 0.42 : 0.24;
+      const damping = dockPhysics.isScrubbing ? 0.72 : 0.76;
+
+      const forceX = (dockPhysics.targetX - dockPhysics.currentX) * stiffness;
+      dockPhysics.velX = (dockPhysics.velX + forceX) * damping;
+      dockPhysics.currentX += dockPhysics.velX;
+      dockPhysics.currentW += (dockPhysics.targetW - dockPhysics.currentW) * 0.28;
+
+      const speed = Math.abs(dockPhysics.velX);
+      const targetStretchX = Math.min(1.24, 1 + speed * 0.014);
+      const targetStretchY = Math.max(0.84, 1 - speed * 0.008);
+      dockPhysics.stretchX += (targetStretchX - dockPhysics.stretchX) * 0.28;
+      dockPhysics.stretchY += (targetStretchY - dockPhysics.stretchY) * 0.28;
+
+      dockIndicatorEl.style.width = `${dockPhysics.currentW.toFixed(2)}px`;
+      dockIndicatorEl.style.transform = `translate3d(${dockPhysics.currentX.toFixed(2)}px, 0, 0) scale(${dockPhysics.stretchX.toFixed(3)}, ${dockPhysics.stretchY.toFixed(3)})`;
+
+      const settledX = Math.abs(dockPhysics.targetX - dockPhysics.currentX) < 0.08 && Math.abs(dockPhysics.velX) < 0.08;
+      const settledW = Math.abs(dockPhysics.targetW - dockPhysics.currentW) < 0.08;
+      const settledStretch = Math.abs(dockPhysics.stretchX - 1) < 0.004 && Math.abs(dockPhysics.stretchY - 1) < 0.004;
+
+      if (settledX && settledW && settledStretch && !dockPhysics.isScrubbing) {
+        dockPhysics.currentX = dockPhysics.targetX;
+        dockPhysics.currentW = dockPhysics.targetW;
+        dockPhysics.velX = 0;
+        dockIndicatorEl.style.width = `${dockPhysics.currentW.toFixed(2)}px`;
+        dockIndicatorEl.style.transform = `translate3d(${dockPhysics.currentX.toFixed(2)}px, 0, 0) scale(1, 1)`;
+        dockPhysics.rafId = null;
+        return;
+      }
+
+      dockPhysics.rafId = requestAnimationFrame(stepDockPhysics);
+    }
+
+    function ensureDockPhysicsRunning() {
+      if (!dockPhysics.rafId) {
+        dockPhysics.rafId = requestAnimationFrame(stepDockPhysics);
+      }
     }
 
     function updateDockIndicator(instant = false) {
       const activeBtn = document.querySelector(`.dock-tab-btn[data-tab="${state.activeTab}"]`);
-      const track = document.getElementById('dock-pill-track');
-      const indicator = document.getElementById('dock-indicator');
-      if (!activeBtn || !track || !indicator) return;
+      if (!activeBtn || !dockTrack || !dockIndicatorEl) return;
 
-      const trackRect = track.getBoundingClientRect();
-      const btnRect = activeBtn.getBoundingClientRect();
-      if (!trackRect.width || !btnRect.width) return;
+      const pillW = Math.max(42, activeBtn.offsetWidth - 4);
+      const offsetX = activeBtn.offsetLeft + (activeBtn.offsetWidth - pillW) * 0.5;
+      if (!pillW) return;
 
-      // Normalize against any scroll-collapse CSS scale transform and horizontal scroll offset
-      const scaleX = track.offsetWidth ? trackRect.width / track.offsetWidth : 1;
-      const width = btnRect.width / scaleX;
-      const offsetX = ((btnRect.left - trackRect.left) / scaleX) + track.scrollLeft;
+      dockPhysics.targetX = offsetX;
+      dockPhysics.targetW = pillW;
 
       if (instant) {
-        indicator.style.transition = 'none';
-      }
-      indicator.style.width = `${width}px`;
-      indicator.style.transform = `translate3d(${offsetX}px, 0, 0)`;
-      if (instant) {
-        indicator.getBoundingClientRect();
-        indicator.style.transition = '';
+        dockPhysics.currentX = offsetX;
+        dockPhysics.currentW = pillW;
+        dockPhysics.velX = 0;
+        dockPhysics.stretchX = 1;
+        dockPhysics.stretchY = 1;
+        dockIndicatorEl.style.transformOrigin = 'center center';
+        dockIndicatorEl.style.width = `${pillW}px`;
+        dockIndicatorEl.style.transform = `translate3d(${offsetX}px, 0, 0) scale(1, 1)`;
+      } else {
+        ensureDockPhysicsRunning();
       }
     }
 
@@ -1879,48 +2858,188 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
         updateDockIndicator(true);
         updateRepoFilterIndicator(true);
       });
-      const dockEl = document.getElementById('dock-pill-track');
       const filterEl = document.getElementById('repo-filter-track');
-      if (dockEl) navResizeObserver.observe(dockEl);
+      if (dockTrack) navResizeObserver.observe(dockTrack);
       if (filterEl) navResizeObserver.observe(filterEl);
     }
 
-    // Dock Click & Horizontal Touch/Mouse Scrub Gesture
-    const dockTrack = document.getElementById('dock-pill-track');
-    let isScrubbingDock = false;
+    let avatarHoldTimer = null;
+    let avatarLongPressed = false;
+    let suppressNextDockClick = false;
 
-    document.querySelectorAll('.dock-tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
+    const avatarDockBtn = document.getElementById('dock-avatar-btn');
+    const cancelAvatarHold = () => {
+      if (avatarHoldTimer) {
+        clearTimeout(avatarHoldTimer);
+        avatarHoldTimer = null;
+      }
+      if (avatarDockBtn) avatarDockBtn.classList.remove('holding-signout');
+    };
+
+    if (avatarDockBtn) {
+      avatarDockBtn.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        avatarLongPressed = false;
+        cancelAvatarHold();
+        avatarHoldTimer = setTimeout(() => {
+          if (dockPhysics.isScrubbing) return;
+          avatarDockBtn.classList.add('holding-signout');
+          avatarHoldTimer = setTimeout(() => {
+            avatarLongPressed = true;
+            cancelAvatarHold();
+            openSignOutConfirmModal();
+          }, 400);
+        }, 180);
+      });
+
+      avatarDockBtn.addEventListener('pointerup', cancelAvatarHold);
+      avatarDockBtn.addEventListener('pointercancel', cancelAvatarHold);
+      avatarDockBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    function openSignOutConfirmModal() {
+      openModal({
+        title: 'התנתקות מ-GitHub',
+        bodyHtml: `<p class="text-xs text-zinc-300 leading-relaxed">האם להתנתק ולהסיר את ה-Token המקומי מהדפדפן?</p>`,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+          <button type="button" onclick="signOutUser()" class="px-5 py-2 rounded-full font-semibold text-xs bg-rose-600 hover:bg-rose-500 text-white transition-all cursor-pointer">התנתק</button>
+        `
+      });
+    }
+
+    function signOutUser() {
+      localStorage.removeItem(STORAGE_PAT_KEY);
+      state.pat = '';
+      state.user = null;
+      state.repos = [];
+      closeModal();
+      switchTab('create', 0);
+      setSphereMode('initial');
+    }
+
+    function getNearestDockButton(localX) {
+      let bestBtn = dockButtons[0];
+      let bestDist = Infinity;
+      let bestIdx = 0;
+      dockButtons.forEach((btn, idx) => {
+        const center = btn.offsetLeft + btn.offsetWidth * 0.5;
+        const d = Math.abs(localX - center);
+        if (d < bestDist) {
+          bestDist = d;
+          bestBtn = btn;
+          bestIdx = idx;
+        }
+      });
+      return { btn: bestBtn, idx: bestIdx };
+    }
 
     dockTrack.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.dock-tab-btn')) isScrubbingDock = true;
+      if (e.button !== undefined && e.button !== 0) return;
+      dockPhysics.pointerId = e.pointerId;
+      dockPhysics.startX = e.clientX;
+      dockPhysics.startY = e.clientY;
+      dockPhysics.axisLocked = null;
+      dockPhysics.isScrubbing = false;
+      dockPhysics.lastTickIdx = dockButtons.findIndex(b => b.dataset.tab === state.activeTab);
     });
 
-    dockTrack.addEventListener('pointermove', (e) => {
-      if (!isScrubbingDock) return;
-      const btns = Array.from(document.querySelectorAll('.dock-tab-btn'));
-      for (const btn of btns) {
-        const rect = btn.getBoundingClientRect();
-        if (e.clientX >= rect.left && e.clientX <= rect.right) {
-          if (state.activeTab !== btn.dataset.tab) switchTab(btn.dataset.tab);
-          break;
+    window.addEventListener('pointermove', (e) => {
+      if (dockPhysics.pointerId !== e.pointerId) return;
+      const dx = e.clientX - dockPhysics.startX;
+      const dy = e.clientY - dockPhysics.startY;
+      const dist = Math.hypot(dx, dy);
+
+      if (!dockPhysics.axisLocked && dist > 6) {
+        const angleDeg = Math.abs(Math.atan2(dy, dx) * (180 / Math.PI));
+        const isHorizontal = angleDeg <= 35 || angleDeg >= 145;
+        dockPhysics.axisLocked = isHorizontal ? 'x' : 'y';
+
+        if (isHorizontal) {
+          cancelAvatarHold();
+          dockPhysics.isScrubbing = true;
+          suppressNextDockClick = true;
+          dockTrack.classList.add('scrubbing');
         }
       }
+
+      if (dockPhysics.isScrubbing) {
+        const trackRect = dockTrack.getBoundingClientRect();
+        const pad = 5;
+        const minLeft = pad;
+        const maxLeft = trackRect.width - pad - dockPhysics.currentW;
+        const fingerLocalX = e.clientX - trackRect.left;
+        const clampedX = Math.max(minLeft, Math.min(maxLeft, fingerLocalX - dockPhysics.currentW * 0.5));
+
+        dockPhysics.targetX = clampedX;
+        ensureDockPhysicsRunning();
+        applyGaussianProximityMorph(fingerLocalX, true);
+
+        const { btn: nearestBtn, idx: nearestIdx } = getNearestDockButton(fingerLocalX);
+        if (nearestIdx !== dockPhysics.lastTickIdx) {
+          const prevIdx = dockPhysics.lastTickIdx;
+          dockPhysics.lastTickIdx = nearestIdx;
+          triggerHapticTick();
+          if (nearestBtn && nearestBtn.dataset.tab !== state.activeTab) {
+            const dirPx = nearestIdx > prevIdx ? -12 : 12;
+            switchTab(nearestBtn.dataset.tab, dirPx);
+          }
+        }
+      }
+    }, { passive: true });
+
+    const finishDockScrub = (e) => {
+      if (dockPhysics.pointerId !== e.pointerId) return;
+      dockPhysics.pointerId = null;
+
+      if (dockPhysics.isScrubbing) {
+        dockPhysics.isScrubbing = false;
+        dockPhysics.axisLocked = null;
+        dockTrack.classList.remove('scrubbing');
+        applyGaussianProximityMorph(0, false);
+
+        const trackRect = dockTrack.getBoundingClientRect();
+        const fingerLocalX = e.clientX - trackRect.left;
+        const { btn: nearestBtn } = getNearestDockButton(fingerLocalX);
+        if (nearestBtn && nearestBtn.dataset.tab !== state.activeTab) {
+          switchTab(nearestBtn.dataset.tab, 0);
+        } else {
+          updateDockIndicator(false);
+        }
+        setTimeout(() => { suppressNextDockClick = false; }, 60);
+      }
+    };
+
+    dockTrack.addEventListener('touchmove', (e) => {
+      if (dockPhysics.isScrubbing || dockPhysics.axisLocked === 'x') {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    window.addEventListener('pointerup', finishDockScrub);
+    window.addEventListener('pointercancel', finishDockScrub);
+
+    dockButtons.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        if (suppressNextDockClick) {
+          suppressNextDockClick = false;
+          return;
+        }
+        if (btn.id === 'dock-avatar-btn' && avatarLongPressed) {
+          avatarLongPressed = false;
+          return;
+        }
+        const prevIdx = dockButtons.findIndex(b => b.dataset.tab === state.activeTab);
+        const dirPx = prevIdx !== -1 && prevIdx !== idx ? (idx > prevIdx ? -12 : 12) : 0;
+        switchTab(btn.dataset.tab, dirPx);
+      });
     });
 
-    window.addEventListener('pointerup', () => {
-      isScrubbingDock = false;
-    });
-    dockTrack.addEventListener('scroll', () => {
-      updateDockIndicator(true);
-    }, { passive: true });
     window.addEventListener('resize', () => {
       updateDockIndicator(true);
       updateRepoFilterIndicator(true);
     });
 
-    // Interactive Specular Highlight Tracking (.interactive(true) pointer light dispersion)
     window.addEventListener('pointermove', (e) => {
       const target = e.target.closest('.glass-btn, .liquid-btn-primary, .liquid-pill, .dock-pill, .liquid-glass');
       if (!target) return;
@@ -1931,7 +3050,6 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
       target.style.setProperty('--specular-y', `${yPct.toFixed(1)}%`);
     }, { passive: true });
 
-    // Scroll-Edge Dynamic Dock Collapse (scrollView.bottomEdgeEffect)
     let lastScrollY = window.scrollY;
     window.addEventListener('scroll', () => {
       const dock = document.getElementById('floating-bottom-dock');
@@ -1993,6 +3111,19 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
       return data;
     }
 
+    async function pushFileToRepo(owner, repo, path, content, message, sha = null) {
+      const body = {
+        message,
+        content: utf8ToBase64(content),
+        branch: 'main'
+      };
+      if (sha) body.sha = sha;
+      return await ghFetch(`/repos/${owner}/${repo}/contents/${path}`, {
+        method: 'PUT',
+        body: JSON.stringify(body)
+      });
+    }
+
     async function workerFetch(endpoint, options = {}) {
       const base = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
       const url = `${base}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
@@ -2032,7 +3163,6 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
       return data;
     }
 
-    // UTF-8 Safe Base64 Helpers
     function utf8ToBase64(str) {
       const bytes = new TextEncoder().encode(str);
       let bin = '';
@@ -2052,22 +3182,32 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
      * 6. AUTHENTICATION & STUDIO CONFIG SYNC (.studio-config.json)
      * ============================================================================
      */
-    document.getElementById('pat-pill-form').addEventListener('submit', async (e) => {
+    function togglePatLockPlaceholder() {
+      const input = document.getElementById('pat-input');
+      const lockEl = document.getElementById('pat-lock-placeholder');
+      if (!input || !lockEl) return;
+      lockEl.style.opacity = input.value.length > 0 ? '0' : '1';
+    }
+
+    function toggleAppPassLockPlaceholder() {
+      const input = document.getElementById('app-password-input');
+      const lockEl = document.getElementById('app-pass-lock-placeholder');
+      if (!input || !lockEl) return;
+      lockEl.style.opacity = input.value.length > 0 ? '0' : '1';
+    }
+
+    document.getElementById('pat-pill-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const rawPat = document.getElementById('pat-input').value.trim();
       if (!rawPat) {
-        showToast('יש להזין Personal Access Token', 'error');
+        document.getElementById('pat-input')?.focus();
         return;
       }
       await authenticateWithPat(rawPat);
     });
 
     async function authenticateWithPat(token) {
-      const btn = document.getElementById('pat-submit-btn');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'מאמת...';
-      }
+      const prevMode = state.sphereMode;
 
       try {
         const user = await ghFetch('/user', {}, token);
@@ -2075,12 +3215,19 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
         state.user = user;
         localStorage.setItem(STORAGE_PAT_KEY, token);
 
-        // Update Top Header
-        document.getElementById('header-auth-badge').classList.remove('hidden');
-        document.getElementById('header-auth-badge').classList.add('flex');
-        document.getElementById('header-owner-name').textContent = `@${user.login}`;
-        document.getElementById('header-avatar').src = user.avatar_url;
-        document.getElementById('setting-pat-input').value = token;
+        const dockAvatarImg = document.getElementById('dock-avatar-img');
+        const dockAvatarFallback = document.getElementById('dock-avatar-fallback');
+        const dockAvatarBtn = document.getElementById('dock-avatar-btn');
+        if (dockAvatarImg && user.avatar_url) {
+          dockAvatarImg.src = user.avatar_url;
+          dockAvatarImg.classList.remove('hidden');
+          if (dockAvatarFallback) dockAvatarFallback.classList.add('hidden');
+        }
+        if (dockAvatarBtn) {
+          dockAvatarBtn.title = `@${user.login} • לחיצה ליצירה, לחיצה ארוכה להתנתקות`;
+        }
+        const settingPatEl = document.getElementById('setting-pat-input');
+        if (settingPatEl) settingPatEl.value = token;
 
         addLog({
           level: 'success',
@@ -2090,72 +3237,140 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
           details: `Logged in as @${user.login}`
         });
 
-        await hydrateStudioConfigAndDocs();
-        setSphereMode('ready');
-        showToast(`ברוך הבא, ${user.name || user.login}`, 'success');
-        checkWorkerAndAppHealth();
-      } catch (err) {
-        setSphereMode('error');
-        showToast(`אימות נכשל: ${err.message}`, 'error');
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'חיבור';
+        try {
+          await hydrateStudioConfigAndDocs();
+        } catch (cfgErr) {
+          addLog({
+            level: 'error',
+            source: 'CONFIG_SYNC',
+            action: 'Post-auth config hydration warning',
+            details: cfgErr.message
+          });
         }
+
+        setSphereMode('ready');
+        try {
+          checkWorkerAndAppHealth();
+        } catch (_) {}
+      } catch (err) {
+        addLog({
+          level: 'error',
+          source: 'AUTH',
+          action: 'PAT Authentication failed',
+          details: err.message
+        });
+        showToast(`שגיאת התחברות: ${err.message}`, 'error');
+        setSphereMode(prevMode === 'initial' ? 'awake' : 'error');
       }
     }
 
     async function hydrateStudioConfigAndDocs() {
-      const owner = state.user.login;
+      const owner = state.user?.login;
+      if (!owner) return;
+
       try {
-        // Ensure GitHub_Automation_Studio_Backend exists or fetch config
-        let repoExists = true;
-        try {
-          await ghFetch(`/repos/${owner}/${STUDIO_BACKEND_REPO}`);
-        } catch (e) {
-          if (e.status === 404) repoExists = false;
-        }
+        let resolvedConfigRepo = null;
+        let cfgFile = null;
 
-        if (!repoExists) {
-          await ghFetch('/user/repos', {
-            method: 'POST',
-            body: JSON.stringify({
-              name: STUDIO_BACKEND_REPO,
-              private: true,
-              auto_init: true,
-              description: 'AutoGit Studio Configuration & Architecture Docs'
-            })
-          });
-          await new Promise(r => setTimeout(r, 1200));
-        }
-
-        // Load .studio-config.json
-        try {
-          const cfgFile = await ghFetch(`/repos/${owner}/${STUDIO_BACKEND_REPO}/contents/${STUDIO_CONFIG_PATH}`);
-          state.configSha = cfgFile.sha;
-          const parsed = JSON.parse(base64ToUtf8(cfgFile.content));
-          state.config = {
-            ...state.config,
-            ...parsed,
-            readyPalette: Array.isArray(parsed.readyPalette) && parsed.readyPalette.length === 5
-              ? parsed.readyPalette
-              : [...DEFAULT_PALETTES.ready],
-            repoAliases: parsed.repoAliases || {}
-          };
-        } catch (e) {
-          if (e.status === 404) {
-            await saveStudioConfig(false);
+        for (const repoCandidate of STUDIO_CONFIG_CANDIDATE_REPOS) {
+          try {
+            cfgFile = await ghFetch(`/repos/${owner}/${repoCandidate}/contents/${STUDIO_CONFIG_PATH}`);
+            resolvedConfigRepo = repoCandidate;
+            break;
+          } catch (e) {
+            if (e.status !== 404 && e.status !== 409) throw e;
           }
         }
 
-        // Load README.md
+        if (!cfgFile) {
+          let repoExists = true;
+          try {
+            await ghFetch(`/repos/${owner}/${STUDIO_BACKEND_REPO}`);
+          } catch (e) {
+            if (e.status === 404) repoExists = false;
+          }
+
+          if (!repoExists) {
+            await ghFetch('/user/repos', {
+              method: 'POST',
+              body: JSON.stringify({
+                name: STUDIO_BACKEND_REPO,
+                private: true,
+                auto_init: true,
+                description: 'AutoGit Studio Configuration & Architecture Docs'
+              })
+            });
+            await new Promise(r => setTimeout(r, 1200));
+          }
+          resolvedConfigRepo = STUDIO_BACKEND_REPO;
+        }
+
+        if (cfgFile && cfgFile.content) {
+          state.configSha = cfgFile.sha;
+          state.activeConfigRepo = resolvedConfigRepo;
+          const parsed = JSON.parse(base64ToUtf8(cfgFile.content));
+          const rawAliases = parsed.repoAliases || parsed.aliases || {};
+          const normalizedAliases = {};
+          for (const [k, v] of Object.entries(rawAliases)) {
+            if (typeof v === 'string' && v.trim()) {
+              normalizedAliases[k] = v.trim();
+              const base = typeof getBaseSlug === 'function' ? getBaseSlug(k) : null;
+              if (base && !normalizedAliases[base]) {
+                normalizedAliases[base] = v.trim();
+              }
+            }
+          }
+
+          const mergedCustomPalettes = {
+            initial: Array.isArray(parsed.customPalettes?.initial) && parsed.customPalettes.initial.length >= 5 ? parsed.customPalettes.initial.slice(0, 5) : [...DEFAULT_PALETTES.initial],
+            awake: Array.isArray(parsed.customPalettes?.awake) && parsed.customPalettes.awake.length >= 5 ? parsed.customPalettes.awake.slice(0, 5) : [...DEFAULT_PALETTES.awake],
+            ready: Array.isArray(parsed.readyPalette) && parsed.readyPalette.length === 5 ? [...parsed.readyPalette] : (Array.isArray(parsed.customPalettes?.ready) && parsed.customPalettes.ready.length >= 5 ? parsed.customPalettes.ready.slice(0, 5) : [...DEFAULT_PALETTES.ready]),
+            building: Array.isArray(parsed.customPalettes?.building) && parsed.customPalettes.building.length >= 5 ? parsed.customPalettes.building.slice(0, 5) : [...DEFAULT_PALETTES.building],
+            success: Array.isArray(parsed.customPalettes?.success) && parsed.customPalettes.success.length >= 5 ? parsed.customPalettes.success.slice(0, 5) : [...DEFAULT_PALETTES.success],
+            error: Array.isArray(parsed.customPalettes?.error) && parsed.customPalettes.error.length >= 5 ? parsed.customPalettes.error.slice(0, 5) : [...DEFAULT_PALETTES.error]
+          };
+          const resolvedReadyPalette = Array.isArray(parsed.readyPalette) && parsed.readyPalette.length === 5
+            ? parsed.readyPalette
+            : mergedCustomPalettes.ready;
+          const loadedEntities = Array.isArray(parsed.userEntities)
+            ? parsed.userEntities
+                .filter(u => u && typeof u.id === 'string' && typeof u.name === 'string')
+                .map(normalizeUserEntity)
+            : [];
+          state.userEntities = loadedEntities;
+          state.config = {
+            ...state.config,
+            ...parsed,
+            readyPalette: resolvedReadyPalette,
+            customPalettes: mergedCustomPalettes,
+            repoAliases: normalizedAliases,
+            userEntities: loadedEntities
+          };
+          setUsersSphereNeutral();
+          renderUserEntities();
+
+          const activeModePalette =
+            state.sphereMode === 'ready'
+              ? state.config.readyPalette
+              : (state.config.customPalettes?.[state.sphereMode] || state.config.readyPalette);
+          if (Array.isArray(activeModePalette) && activeModePalette.length >= 5) {
+            const rgbStops = activeModePalette.slice(0, 5).map(hexToRgb);
+            sphereAnim.targetColors = rgbStops;
+            sphereAnim.currentColors = rgbStops.map(c => [...c]);
+          }
+        } else {
+          state.activeConfigRepo = STUDIO_BACKEND_REPO;
+          await saveStudioConfig(false);
+        }
+
+        const docsRepo = resolvedConfigRepo || STUDIO_BACKEND_REPO;
         try {
-          const readmeFile = await ghFetch(`/repos/${owner}/${STUDIO_BACKEND_REPO}/contents/README.md`);
+          const readmeFile = await ghFetch(`/repos/${owner}/${docsRepo}/contents/README.md`);
           state.readmeSha = readmeFile.sha;
           state.readmeContent = base64ToUtf8(readmeFile.content);
         } catch (e) {
           if (e.status === 404) {
-            await pushFileToRepo(owner, STUDIO_BACKEND_REPO, 'README.md', DEFAULT_README_MD, 'Initialize AutoGit Architecture README.md');
+            await pushFileToRepo(owner, docsRepo, 'README.md', DEFAULT_README_MD, 'Initialize AutoGit Architecture README.md');
           }
         }
       } catch (err) {
@@ -2169,278 +3384,221 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
 
       syncSettingsInputsFromState();
       renderDocsMarkdown();
+      setUsersSphereNeutral();
+      renderUserEntities();
+      if (state.repos.length) {
+        renderRepositoriesList();
+      }
     }
 
-    async function saveStudioConfig(showNotification = true) {
+    async function saveStudioConfig(showNotify = false) {
       if (!state.user) return;
       const owner = state.user.login;
+      const targetRepo = state.activeConfigRepo || STUDIO_BACKEND_REPO;
 
-      // Read latest inputs if on settings tab
-      const workerInput = document.getElementById('setting-worker-url').value.trim();
-      const beTpl = document.getElementById('setting-backend-template').value.trim();
-      const feTpl = document.getElementById('setting-frontend-template').value.trim();
+      const workerInput = document.getElementById('setting-worker-url')?.value.trim();
+      const beInput = document.getElementById('setting-backend-template')?.value.trim();
+      const feInput = document.getElementById('setting-frontend-template')?.value.trim();
+
       if (workerInput) state.config.workerUrl = workerInput;
-      if (beTpl) state.config.backendTemplateRepo = beTpl;
-      if (feTpl) state.config.frontendTemplateRepo = feTpl;
+      if (beInput) state.config.backendTemplateRepo = beInput;
+      if (feInput) state.config.frontendTemplateRepo = feInput;
 
-      const payloadStr = JSON.stringify(state.config, null, 2);
+      const safeEntities = Array.isArray(state.userEntities)
+        ? state.userEntities
+            .filter(u => u && typeof u.id === 'string' && typeof u.name === 'string')
+            .map(normalizeUserEntity)
+        : (Array.isArray(state.config.userEntities) ? state.config.userEntities.map(normalizeUserEntity) : []);
+
+      const payload = {
+        ...state.config,
+        userEntities: safeEntities,
+        updatedAt: new Date().toISOString()
+      };
+
       try {
         const res = await pushFileToRepo(
           owner,
-          STUDIO_BACKEND_REPO,
+          targetRepo,
           STUDIO_CONFIG_PATH,
-          payloadStr,
-          'Update .studio-config.json via AutoGit Studio',
+          JSON.stringify(payload, null, 2),
+          'Sync AutoGit Studio configuration & user entities',
           state.configSha
         );
         if (res?.content?.sha) state.configSha = res.content.sha;
-        if (showNotification) showToast('ההגדרות נשמרו וסונכרנו ל-GitHub', 'success');
+        state.config = { ...state.config, ...payload };
+        state.userEntities = safeEntities;
+        if (showNotify) {
+          showToast('ההגדרות והישויות נשמרו וסונכרנו לענן', 'success');
+        }
       } catch (err) {
-        if (showNotification) showToast(`שגיאה בסנכרון הגדרות: ${err.message}`, 'error');
+        addLog({
+          level: 'error',
+          source: 'CONFIG_SYNC',
+          action: 'Save Studio Config',
+          details: err.message
+        });
+        if (showNotify) {
+          showToast(`שגיאה בשמירת הקונפיג: ${err.message}`, 'error');
+        }
       }
-    }
-
-    async function pushFileToRepo(owner, repo, path, contentStr, message, sha = null) {
-      let currentSha = sha;
-      if (!currentSha) {
-        try {
-          const existing = await ghFetch(`/repos/${owner}/${repo}/contents/${path}`);
-          currentSha = existing.sha;
-        } catch (_) {}
-      }
-
-      const body = {
-        message,
-        content: utf8ToBase64(contentStr)
-      };
-      if (currentSha) body.sha = currentSha;
-
-      return await ghFetch(`/repos/${owner}/${repo}/contents/${path}`, {
-        method: 'PUT',
-        body: JSON.stringify(body)
-      });
-    }
-
-    function signOutStudio() {
-      localStorage.removeItem(STORAGE_PAT_KEY);
-      state.pat = '';
-      state.user = null;
-      state.repos = [];
-      document.getElementById('header-auth-badge').classList.add('hidden');
-      document.getElementById('header-auth-badge').classList.remove('flex');
-      document.getElementById('pat-input').value = '';
-      state.activeTab = 'create';
-      document.querySelectorAll('.tab-view').forEach(sec => sec.classList.toggle('active', sec.id === 'tab-create'));
-      setSphereMode('initial');
-      showToast('התנתקת מהסטודיו', 'info');
     }
 
     /**
      * ============================================================================
-     * 7. ZERO-KNOWLEDGE CRYPTOGRAPHY & FULL-STACK PROVISIONING PIPELINE
+     * 7. ZERO-KNOWLEDGE ENCRYPTION & FULL-STACK PROVISIONING ENGINE
      * ============================================================================
      */
-    function generateProjectSlug(length = 11) {
-      const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    function generateSlug(length = 11) {
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
       const bytes = new Uint8Array(length);
       crypto.getRandomValues(bytes);
-      let slug = '';
-      for (let i = 0; i < length; i++) {
-        slug += alphabet[bytes[i] % alphabet.length];
-      }
-      return slug;
+      let out = '';
+      for (let i = 0; i < length; i++) out += chars[bytes[i] % chars.length];
+      return out;
     }
 
-    async function computeSha256Hex(text) {
-      const data = new TextEncoder().encode(text);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(hashBuffer))
-        .map(b => b.toString(16).padStart(2, '0'))
-        .join('');
-    }
-
-    function bytesToBase64(bytes) {
+    function bufToBase64(buf) {
+      const bytes = new Uint8Array(buf);
       let bin = '';
       for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
       return btoa(bin);
     }
 
-    async function encryptSaltedVault(plaintextUrl, password) {
-      const enc = new TextEncoder();
+    async function encryptSecretPayload(plaintext, password) {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
-
       const keyMaterial = await crypto.subtle.importKey(
         'raw',
-        enc.encode(password),
+        new TextEncoder().encode(password),
         'PBKDF2',
         false,
         ['deriveKey']
       );
-
       const aesKey = await crypto.subtle.deriveKey(
-        {
-          name: 'PBKDF2',
-          salt,
-          iterations: 100000,
-          hash: 'SHA-256'
-        },
+        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
         keyMaterial,
         { name: 'AES-GCM', length: 256 },
         false,
         ['encrypt']
       );
-
-      const cipherBuffer = await crypto.subtle.encrypt(
+      const cipherBuf = await crypto.subtle.encrypt(
         { name: 'AES-GCM', iv },
         aesKey,
-        enc.encode(plaintextUrl)
+        new TextEncoder().encode(plaintext)
       );
 
+      const saltB64 = bufToBase64(salt);
+      const ivB64 = bufToBase64(iv);
+      const cipherB64 = bufToBase64(cipherBuf);
+
+      const hashDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${saltB64}:${cipherB64}`));
+      const saltedHash = Array.from(new Uint8Array(hashDigest)).map(b => b.toString(16).padStart(2, '0')).join('');
+
       return {
-        salt: bytesToBase64(salt),
-        iv: bytesToBase64(iv),
-        cipher: bytesToBase64(new Uint8Array(cipherBuffer))
+        vaultObj: { salt: saltB64, iv: ivB64, cipher: cipherB64 },
+        vaultSnippet: `const SALTED_VAULT = ${JSON.stringify({ salt: saltB64, iv: ivB64, cipher: cipherB64 })};`,
+        saltedHash
       };
     }
 
-    function setBuildingProgress(percent, label) {
-      document.getElementById('building-progress-bar').style.width = `${percent}%`;
-      document.getElementById('building-step-percent').textContent = `${percent}%`;
-      document.getElementById('building-step-label').textContent = label;
-    }
-
-    document.getElementById('provision-pill-form').addEventListener('submit', async (e) => {
+    document.getElementById('provision-pill-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const password = document.getElementById('app-password-input').value;
-      if (!password || password.length < 4) {
-        showToast('הזן סיסמה באורך 4 תווים לפחות', 'error');
+      const pass = document.getElementById('app-password-input').value;
+      if (!pass || pass.length < 4) {
+        document.getElementById('app-password-input')?.focus();
         return;
       }
-      await provisionFullStackApp(password);
+      await provisionFullStackApp(pass);
     });
 
+    function setProvisionProgress(pct) {
+      const bar = document.getElementById('building-progress-bar');
+      if (bar) bar.style.width = `${Math.max(8, Math.min(100, pct))}%`;
+    }
+
     async function provisionFullStackApp(password) {
+      if (!state.user) {
+        setSphereMode('awake');
+        return;
+      }
+
       const owner = state.user.login;
-      const slug = generateProjectSlug(11);
+      const slug = generateSlug(11);
       const backendRepo = `${slug}_Backend`;
       const frontendRepo = `${slug}_Frontend`;
       const beTemplate = (document.getElementById('setting-backend-template')?.value || state.config.backendTemplateRepo || '_Template_Backend').trim();
       const feTemplate = (document.getElementById('setting-frontend-template')?.value || state.config.frontendTemplateRepo || '_Template_Frontend').trim();
-      state.config.backendTemplateRepo = beTemplate;
-      state.config.frontendTemplateRepo = feTemplate;
-
       const workerBase = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-      const privateEndpoint = `${workerBase}/${owner}/${backendRepo}`;
 
       setSphereMode('building');
-      setBuildingProgress(10, `מאמת תבניות ${beTemplate} ו-${feTemplate} ב-GitHub...`);
+      setProvisionProgress(12);
 
       try {
-        // Verify both template repositories actually exist before provisioning
-        const [beTplInfo, feTplInfo] = await Promise.all([
-          ghFetch(`/repos/${owner}/${beTemplate}`).catch(() => null),
-          ghFetch(`/repos/${owner}/${feTemplate}`).catch(() => null)
-        ]);
+        const backendEndpointUrl = `${workerBase}/${owner}/${backendRepo}`;
+        const { vaultSnippet, saltedHash } = await encryptSecretPayload(backendEndpointUrl, password);
+        setProvisionProgress(28);
 
-        if (!beTplInfo || !feTplInfo) {
-          const missing = [!beTplInfo ? beTemplate : null, !feTplInfo ? feTemplate : null].filter(Boolean).join(', ');
-          throw new Error(`מאגרי התבנית לא נמצאו בחשבון @${owner}: ${missing}`);
-        }
+        await ghFetch('/user/repos', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: backendRepo,
+            private: true,
+            auto_init: true,
+            description: `Private backend database for ${slug}`
+          })
+        });
+        setProvisionProgress(45);
 
-        // Step 1: Compute Salted Hash
-        setBuildingProgress(20, `מייצר מזהה פרויקט (${slug}) ו-SHA-256 Salt...`);
-        const saltedHash = await computeSha256Hex(`${owner}/${slug}::${password}`);
+        await ghFetch('/user/repos', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: frontendRepo,
+            private: false,
+            auto_init: true,
+            description: `Public frontend app for ${slug}`
+          })
+        });
+        setProvisionProgress(62);
 
-        // Step 2: Create Target Repos & Clone Templates Atomically (Worker + Direct GitHub API Fallback)
-        setBuildingProgress(35, `משכפל תבנית ${beTemplate} -> ${backendRepo} (פרטי)...`);
-        await createRepoIfNotExists(backendRepo, true, `AutoGit Private JSON Backend for ${slug}`);
-        await cloneTemplateRepository(owner, beTemplate, backendRepo, beTplInfo.default_branch || 'main');
+        await new Promise(r => setTimeout(r, 900));
+        await cloneTemplateRepository(owner, beTemplate, backendRepo);
+        await cloneTemplateRepository(owner, feTemplate, frontendRepo);
+        setProvisionProgress(78);
 
-        setBuildingProgress(58, `משכפל תבנית ${feTemplate} -> ${frontendRepo} (ציבורי)...`);
-        await createRepoIfNotExists(frontendRepo, false, `AutoGit Public Frontend for ${slug}`);
-        await cloneTemplateRepository(owner, feTemplate, frontendRepo, feTplInfo.default_branch || 'main');
-
-        // Step 3: Encrypt Private Worker Endpoint with PBKDF2 + AES-GCM-256
-        setBuildingProgress(75, 'מצפין SALTED_VAULT (PBKDF2 100K + AES-GCM-256)...');
-        const vaultObj = await encryptSaltedVault(privateEndpoint, password);
-        const vaultSnippet = `const SALTED_VAULT = ${JSON.stringify(vaultObj)};`;
-
-        // Step 4: Inject SALTED_VAULT into {slug}_Frontend/index.html
-        setBuildingProgress(88, `מזריק SALTED_VAULT ומעדכן README.md...`);
         await injectVaultIntoFrontend(owner, frontendRepo, vaultSnippet, saltedHash);
         await hydrateProvisionedReadmes(owner, slug, backendRepo, frontendRepo, workerBase);
+        setProvisionProgress(90);
 
-        // Step 5: Enable GitHub Pages on main branch
-        setBuildingProgress(96, `מפעיל GitHub Pages עבור ${frontendRepo}...`);
         await enableGitHubPages(owner, frontendRepo, 'main');
+        setProvisionProgress(100);
 
-        // Populate Result Card
         const livePagesUrl = `https://${owner.toLowerCase()}.github.io/${frontendRepo}/`;
-        document.getElementById('result-slug-subtitle').textContent = `${slug} (${backendRepo} + ${frontendRepo})`;
-        const pagesLink = document.getElementById('result-pages-url');
-        pagesLink.href = livePagesUrl;
-        pagesLink.textContent = livePagesUrl;
+        state.pagesStatuses[frontendRepo] = { state: 'DEPLOYING', url: livePagesUrl };
 
-        const backendLink = document.getElementById('result-backend-url');
-        backendLink.href = `https://github.com/${owner}/${backendRepo}`;
-        backendLink.textContent = `${owner}/${backendRepo}`;
-
-        document.getElementById('result-salted-hash').textContent = saltedHash;
-        document.getElementById('app-password-input').value = '';
-
-        setBuildingProgress(100, 'הושלם בהצלחה!');
         setSphereMode('success');
-        addLog({
-          level: 'success',
-          source: 'PROVISION',
-          action: `Provisioned ${slug}`,
-          status: 200,
-          details: `Created ${backendRepo} + ${frontendRepo} with AES-GCM SALTED_VAULT`
-        });
-
-        loadRepositories(false);
       } catch (err) {
         setSphereMode('error');
         addLog({
           level: 'error',
           source: 'PROVISION',
-          action: 'Full-Stack Provisioning Failed',
+          action: `Provision ${slug}`,
           details: err.message
         });
-        showToast(`שגיאה בהקמת הפרויקט: ${err.message}`, 'error');
       }
     }
 
     function resetProvisionState() {
-      setSphereMode('ready');
-      setTimeout(() => document.getElementById('app-password-input')?.focus(), 100);
-    }
-
-    async function createRepoIfNotExists(repoName, isPrivate, description) {
-      const owner = state.user.login;
-      try {
-        await ghFetch(`/repos/${owner}/${repoName}`);
-      } catch (err) {
-        if (err.status === 404) {
-          await ghFetch('/user/repos', {
-            method: 'POST',
-            body: JSON.stringify({
-              name: repoName,
-              private: isPrivate,
-              auto_init: false,
-              description
-            })
-          });
-          await new Promise(r => setTimeout(r, 900));
-        } else {
-          throw err;
-        }
+      const passInput = document.getElementById('app-password-input');
+      if (passInput) {
+        passInput.value = '';
+        toggleAppPassLockPlaceholder();
       }
+      setProvisionProgress(10);
+      setSphereMode('ready');
     }
 
     async function cloneTemplateRepository(owner, sourceRepo, targetRepo, sourceBranch = 'main') {
-      // 1. Try Cloudflare Worker Atomic Tree Endpoints first
       try {
         await workerFetch('/gh-provision-template', {
           method: 'POST',
@@ -2474,7 +3632,6 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
         }
       }
 
-      // 2. Direct GitHub Git Data API Recursive Tree Clone (Clones exact files from your template repo)
       const refData = await ghFetch(`/repos/${owner}/${sourceRepo}/git/ref/heads/${encodeURIComponent(sourceBranch)}`);
       const baseCommitSha = refData.object.sha;
       const commitData = await ghFetch(`/repos/${owner}/${sourceRepo}/git/commits/${baseCommitSha}`);
@@ -2485,7 +3642,6 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
         throw new Error(`מאגר התבנית ${sourceRepo} ריק מקבצים`);
       }
 
-      // Ensure target repo has an initialized main branch
       let targetInitialized = true;
       try {
         await ghFetch(`/repos/${owner}/${targetRepo}/git/ref/heads/main`);
@@ -2644,9 +3800,16 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
      */
     let isLoadingRepos = false;
 
-    async function loadRepositories(showNotify = false) {
+    function setRefreshIconSpinning(triggerEl, spinning) {
+      const svg = triggerEl?.matches?.('svg') ? triggerEl : triggerEl?.querySelector?.('svg');
+      if (!svg) return;
+      svg.classList.toggle('animate-spin', Boolean(spinning));
+    }
+
+    async function loadRepositories(showNotify = false, triggerBtn = null) {
       if (!state.user || isLoadingRepos) return;
       isLoadingRepos = true;
+      setRefreshIconSpinning(triggerBtn, true);
 
       try {
         const allRepos = [];
@@ -2666,6 +3829,46 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
         showToast(`שגיאה בטעינת מאגרים: ${err.message}`, 'error');
       } finally {
         isLoadingRepos = false;
+        setRefreshIconSpinning(triggerBtn, false);
+      }
+    }
+
+    async function refreshRepoPair(baseSlug, triggerBtn = null) {
+      if (!state.user || !baseSlug) return;
+      const owner = state.user.login;
+      const feName = `${baseSlug}_Frontend`;
+      const beName = `${baseSlug}_Backend`;
+      setRefreshIconSpinning(triggerBtn, true);
+
+      try {
+        for (const repoName of [feName, beName]) {
+          try {
+            const freshRepo = await ghFetch(`/repos/${owner}/${repoName}`);
+            const idx = state.repos.findIndex(r => r.name === repoName);
+            if (idx !== -1) {
+              state.repos[idx] = freshRepo;
+            } else {
+              state.repos.unshift(freshRepo);
+            }
+            if (!freshRepo.private) {
+              try {
+                const pagesInfo = await ghFetch(`/repos/${owner}/${repoName}/pages`);
+                const liveUrl = pagesInfo.html_url || `https://${owner.toLowerCase()}.github.io/${repoName}/`;
+                state.pagesStatuses[repoName] = {
+                  state: pagesInfo.status === 'built' ? 'LIVE' : 'DEPLOYING',
+                  url: liveUrl
+                };
+              } catch (pErr) {
+                if (pErr.status === 404) {
+                  state.pagesStatuses[repoName] = { state: 'OFFLINE', url: null };
+                }
+              }
+            }
+          } catch (_) {}
+        }
+        renderRepositoriesList();
+      } finally {
+        setRefreshIconSpinning(triggerBtn, false);
       }
     }
 
@@ -2712,10 +3915,16 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
     function handleRepoSearchInput() {
       const input = document.getElementById('repo-search-input');
       const clearBtn = document.getElementById('repo-search-clear-btn');
-      if (clearBtn && input) {
+      const glassIcon = document.getElementById('repo-search-glass-icon');
+      if (input) {
         const hasText = input.value.length > 0;
-        clearBtn.classList.toggle('hidden', !hasText);
-        clearBtn.classList.toggle('flex', hasText);
+        if (clearBtn) {
+          clearBtn.classList.toggle('hidden', !hasText);
+          clearBtn.classList.toggle('flex', hasText);
+        }
+        if (glassIcon) {
+          glassIcon.style.opacity = hasText ? '0' : '1';
+        }
       }
       renderRepositoriesList();
     }
@@ -2855,7 +4064,6 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
               ${isCompactGrid ? '' : `<span class="text-[11px] font-mono text-zinc-500 shrink-0" dir="ltr">${new Date(repo.updated_at).toLocaleDateString('he-IL')}</span>`}
             </div>
 
-            <!-- Icon-Only Action Toolbar -->
             <div class="flex items-center justify-between pt-2 border-t border-white/10">
               <div class="glass-toolbar-group">
                 ${!repo.private ? `
@@ -2961,6 +4169,26 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
           const beRepo = repoByName.get(beName);
           const pairAlias = state.config.repoAliases?.[baseSlug] || '';
 
+          const pairCreatedTimestamps = [feRepo?.created_at, beRepo?.created_at]
+            .filter(Boolean)
+            .map(ts => Date.parse(ts))
+            .filter(ms => Number.isFinite(ms));
+          const earliestCreatedMs = pairCreatedTimestamps.length ? Math.min(...pairCreatedTimestamps) : null;
+          const exactPairTimestamp = earliestCreatedMs
+            ? new Date(earliestCreatedMs).toLocaleString('he-IL', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+              })
+            : 'NA';
+          const exactPairUnix = earliestCreatedMs ? String(Math.floor(earliestCreatedMs / 1000)) : 'NA';
+          const assignedPairUsers = state.userEntities.filter(u => getUserLinkedRepos(u).includes(baseSlug));
+          const assignedNamesTitle = assignedPairUsers.map(u => u.name).join(', ');
+
           const spanClass =
             cols === 1 ? 'col-span-1' :
             cols === 2 ? 'col-span-1 md:col-span-2' :
@@ -2974,23 +4202,51 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
           blocks.push(`
             <div class="repo-pair-shell ${spanClass}">
               <div class="flex items-center justify-between gap-2 px-3 pb-2.5 min-w-0">
-                <div class="flex items-center gap-2 min-w-0">
+                <div class="flex items-center gap-2 min-w-0 flex-wrap">
                   <canvas width="36" height="36" class="pair-mini-sphere w-4 h-4 rounded-full shrink-0"></canvas>
                   ${pairAlias
                     ? `<span class="text-sm font-bold text-white truncate">${escapeHtml(pairAlias)}</span><span class="text-xs font-mono text-zinc-400 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`
                     : `<span class="text-sm font-mono font-semibold text-zinc-200 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`}
+                  ${assignedPairUsers.map(u => `
+                    <span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 truncate shrink-0">${escapeHtml(u.name)}</span>
+                  `).join('')}
                 </div>
-                <button
-                  type="button"
-                  onclick="refreshRepoPair('${escapeAttr(baseSlug)}', this)"
-                  title="רענן זוג מאגרים זה בלבד"
-                  aria-label="רענן זוג מאגרים"
-                  class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center text-zinc-300 hover:text-white shrink-0 cursor-pointer"
-                >
-                  <svg class="w-3.5 h-3.5 transition-transform duration-500" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                  </svg>
-                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onclick="openAssignUserToPairModal('${escapeAttr(baseSlug)}')"
+                    title="${assignedPairUsers.length ? `משויך למשתמשים: ${escapeAttr(assignedNamesTitle)}` : 'שיוך משתמשים לזוג'}"
+                    aria-label="שיוך משתמשים לזוג"
+                    class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center ${assignedPairUsers.length ? 'text-emerald-300' : 'text-zinc-300 hover:text-white'} shrink-0 cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="openPairCreatedModal('${escapeAttr(baseSlug)}', '${escapeAttr(exactPairTimestamp)}', '${escapeAttr(exactPairUnix)}')"
+                    title="מועד יצירת הזוג"
+                    aria-label="מועד יצירת הזוג"
+                    class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center text-sky-300/90 hover:text-white shrink-0 cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <circle cx="12" cy="12" r="9" />
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onclick="refreshRepoPair('${escapeAttr(baseSlug)}', this)"
+                    title="רענן זוג מאגרים זה בלבד"
+                    aria-label="רענן זוג מאגרים"
+                    class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center text-zinc-300 hover:text-white shrink-0 cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5 transition-transform duration-500" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  </button>
+                </div>
               </div>
               <div class="${innerGridClass}">
                 ${renderSingleRepoCard(feRepo, true)}
@@ -3007,55 +4263,156 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
       container.innerHTML = blocks.join('');
     }
 
-    async function refreshRepoPair(baseSlug, btnEl = null) {
-      const owner = state.user?.login;
-      if (!owner || !baseSlug) return;
+    let pairElapsedIntervalId = null;
 
-      const feName = `${baseSlug}_Frontend`;
-      const beName = `${baseSlug}_Backend`;
-      const svgEl = btnEl?.querySelector('svg');
-      if (btnEl) btnEl.disabled = true;
-      if (svgEl) svgEl.classList.add('animate-spin');
+    function formatElapsedFromUnix(unixSeconds) {
+      const parsedUnix = Number(unixSeconds);
+      if (!Number.isFinite(parsedUnix) || parsedUnix <= 0) {
+        return 'NA';
+      }
 
-      try {
-        const [feData, beData] = await Promise.all([
-          ghFetch(`/repos/${owner}/${feName}`).catch(() => null),
-          ghFetch(`/repos/${owner}/${beName}`).catch(() => null)
-        ]);
+      const nowUnix = Math.floor(Date.now() / 1000);
+      let rem = Math.max(0, nowUnix - parsedUnix);
+      const days = Math.floor(rem / 86400);
+      rem %= 86400;
+      const hours = Math.floor(rem / 3600);
+      rem %= 3600;
+      const minutes = Math.floor(rem / 60);
+      const seconds = rem % 60;
 
-        if (feData) {
-          const idx = state.repos.findIndex(r => r.name === feName);
-          if (idx !== -1) state.repos[idx] = feData;
-          else state.repos.unshift(feData);
+      const parts = [];
+      if (days > 0) {
+        parts.push(`${days} ${days === 1 ? 'יום' : 'ימים'}`);
+      }
+      if (hours > 0) {
+        parts.push(`${hours} ${hours === 1 ? 'שעה' : 'שעות'}`);
+      }
+      if (minutes > 0) {
+        parts.push(`${minutes} ${minutes === 1 ? 'דקה' : 'דקות'}`);
+      }
+      if (seconds > 0 || parts.length === 0) {
+        parts.push(`${seconds} ${seconds === 1 ? 'שנייה' : 'שניות'}`);
+      }
 
-          try {
-            const pagesInfo = await ghFetch(`/repos/${owner}/${feName}/pages`);
-            const liveUrl = pagesInfo.html_url || `https://${owner.toLowerCase()}.github.io/${feName}/`;
-            state.pagesStatuses[feName] = {
-              state: pagesInfo.status === 'built' ? 'LIVE' : 'DEPLOYING',
-              url: liveUrl
-            };
-          } catch (pagesErr) {
-            if (pagesErr.status === 404) {
-              state.pagesStatuses[feName] = { state: 'OFFLINE', url: null };
-            }
+      return `לפני ${parts.join(', ')}`;
+    }
+
+    function openPairCreatedModal(baseSlug, formattedTime, unixTime = 'NA') {
+      if (pairElapsedIntervalId) {
+        clearInterval(pairElapsedIntervalId);
+        pairElapsedIntervalId = null;
+      }
+
+      const label = state.config.repoAliases?.[baseSlug] || baseSlug;
+      const displayTime = formattedTime || 'NA';
+      const displayUnix = unixTime || 'NA';
+      const initialElapsed = formatElapsedFromUnix(displayUnix);
+
+      openModal({
+        title: `מועד יצירת הזוג — ${label}`,
+        bodyHtml: `
+          <div class="bg-black/45 border border-white/10 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">זוג מאגרים:</span>
+              <span class="font-mono text-zinc-200" dir="ltr">${escapeHtml(baseSlug)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">נוצר בתאריך ושעה:</span>
+              <span class="font-mono font-semibold text-sky-300" dir="ltr">${escapeHtml(displayTime)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">Unix Timestamp:</span>
+              <span class="font-mono font-semibold text-emerald-300" dir="ltr">${escapeHtml(displayUnix)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">לפני כמה זמן:</span>
+              <span id="pair-live-elapsed" class="font-semibold text-amber-300">${escapeHtml(initialElapsed)}</span>
+            </div>
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">סגור</button>
+        `
+      });
+
+      if (initialElapsed !== 'NA') {
+        pairElapsedIntervalId = setInterval(() => {
+          const el = document.getElementById('pair-live-elapsed');
+          if (!el) {
+            clearInterval(pairElapsedIntervalId);
+            pairElapsedIntervalId = null;
+            return;
           }
-        }
+          el.textContent = formatElapsedFromUnix(displayUnix);
+        }, 1000);
+      }
+    }
 
-        if (beData) {
-          const idx = state.repos.findIndex(r => r.name === beName);
-          if (idx !== -1) state.repos[idx] = beData;
-          else state.repos.unshift(beData);
-        }
+    function openUserEntityCreatedModal(entityId) {
+      if (pairElapsedIntervalId) {
+        clearInterval(pairElapsedIntervalId);
+        pairElapsedIntervalId = null;
+      }
 
-        renderRepositoriesList();
-        const label = state.config.repoAliases?.[baseSlug] || baseSlug;
-        showToast(`הזוג "${label}" רוענן בהצלחה`, 'success');
-      } catch (err) {
-        showToast(`שגיאה ברענון הזוג: ${err.message}`, 'error');
-      } finally {
-        if (svgEl) svgEl.classList.remove('animate-spin');
-        if (btnEl) btnEl.disabled = false;
+      const entity = state.userEntities.find(u => u.id === entityId);
+      const label = entity?.name || entityId;
+      const rawCreatedAt = entity?.createdAt;
+      const createdMs = typeof rawCreatedAt === 'number'
+        ? (rawCreatedAt > 1e12 ? rawCreatedAt : rawCreatedAt * 1000)
+        : (rawCreatedAt ? Date.parse(rawCreatedAt) : NaN);
+
+      const hasValidDate = Number.isFinite(createdMs) && createdMs > 0;
+      const displayTime = hasValidDate
+        ? new Date(createdMs).toLocaleString('he-IL', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: false
+          })
+        : 'NA';
+      const displayUnix = hasValidDate ? String(Math.floor(createdMs / 1000)) : 'NA';
+      const initialElapsed = formatElapsedFromUnix(displayUnix);
+
+      openModal({
+        title: `מועד יצירת המשתמש — ${label}`,
+        bodyHtml: `
+          <div class="bg-black/45 border border-white/10 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">מזהה משתמש:</span>
+              <span class="font-mono text-zinc-200 truncate max-w-[65%]" dir="ltr">${escapeHtml(entityId)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">נוצר בתאריך ושעה:</span>
+              <span class="font-mono font-semibold text-sky-300" dir="ltr">${escapeHtml(displayTime)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">Unix Timestamp:</span>
+              <span class="font-mono font-semibold text-emerald-300" dir="ltr">${escapeHtml(displayUnix)}</span>
+            </div>
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-zinc-400">לפני כמה זמן:</span>
+              <span id="pair-live-elapsed" class="font-semibold text-amber-300">${escapeHtml(initialElapsed)}</span>
+            </div>
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">סגור</button>
+        `
+      });
+
+      if (initialElapsed !== 'NA') {
+        pairElapsedIntervalId = setInterval(() => {
+          const el = document.getElementById('pair-live-elapsed');
+          if (!el) {
+            clearInterval(pairElapsedIntervalId);
+            pairElapsedIntervalId = null;
+            return;
+          }
+          el.textContent = formatElapsedFromUnix(displayUnix);
+        }, 1000);
       }
     }
 
@@ -3063,60 +4420,58 @@ const settingsPreviewCtx = settingsPreviewCanvas ? settingsPreviewCanvas.getCont
       const owner = state.user.login;
       openModal({
         title: `עריכת index.html — ${repoName}`,
-        bodyHtml: `<div class="py-8 text-center text-zinc-400 text-xs">טוען את קובץ index.html מ-GitHub...</div>`,
+        bodyHtml: `<div class="py-6 text-center text-xs text-zinc-400">טוען קוד מקור מ-GitHub...</div>`,
         footerHtml: `<button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">סגור</button>`
       });
+      document.getElementById('glass-modal-box').classList.remove('max-w-lg');
+      document.getElementById('glass-modal-box').classList.add('max-w-4xl');
 
-      const modalBox = document.getElementById('glass-modal-box');
-      modalBox.classList.remove('max-w-lg');
-      modalBox.classList.add('max-w-4xl');
+      let currentSha = null;
+      let currentCode = '<!DOCTYPE html>\n<html>\n<body>\n  <h1>Hello AutoGit</h1>\n</body>\n</html>';
 
       try {
         const fileData = await ghFetch(`/repos/${owner}/${repoName}/contents/index.html`);
-        const content = base64ToUtf8(fileData.content);
-        const hasVault = /const\s+SALTED_VAULT\s*=/.test(content);
-
-        document.getElementById('modal-body').innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <div class="flex items-center gap-2 text-xs">
-              ${hasVault
-                ? `<span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono">SALTED_VAULT מזוהה</span>`
-                : `<span class="px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-400 font-mono">ללא SALTED_VAULT</span>`}
-            </div>
-            <div class="glass-toolbar-group">
-              <button type="button" id="btn-mode-code" onclick="toggleHtmlEditorPreview('code')" class="px-3 py-1 rounded-full text-xs font-semibold bg-white/15 text-white cursor-pointer">קוד HTML</button>
-              <button type="button" id="btn-mode-preview" onclick="toggleHtmlEditorPreview('preview')" class="px-3 py-1 rounded-full text-xs font-medium text-zinc-300 cursor-pointer">תצוגה מקדימה</button>
-            </div>
-          </div>
-          <textarea id="inline-html-editor" rows="16" dir="ltr" class="glass-input w-full rounded-2xl p-4 font-mono text-xs leading-relaxed"></textarea>
-          <iframe id="inline-html-preview" class="hidden w-full h-96 rounded-2xl bg-white border border-white/15"></iframe>
-        `;
-
-        document.getElementById('inline-html-editor').value = content;
-
-        document.getElementById('modal-footer').innerHTML = `
-          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
-          <button type="button" id="save-inline-html-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור ופרסם Commit</button>
-        `;
-
-        document.getElementById('save-inline-html-btn').onclick = async () => {
-          const btn = document.getElementById('save-inline-html-btn');
-          const updatedHtml = document.getElementById('inline-html-editor').value;
-          btn.disabled = true;
-          btn.textContent = 'שומר...';
-          try {
-            await pushFileToRepo(owner, repoName, 'index.html', updatedHtml, 'Update index.html via AutoGit Studio', fileData.sha);
-            showToast('קובץ index.html נשמר בהצלחה!', 'success');
-            closeModal();
-          } catch (err) {
-            showToast(`שגיאה בשמירה: ${err.message}`, 'error');
-            btn.disabled = false;
-            btn.textContent = 'שמור ופרסם Commit';
-          }
-        };
+        currentSha = fileData.sha;
+        currentCode = base64ToUtf8(fileData.content);
       } catch (err) {
-        document.getElementById('modal-body').innerHTML = `<div class="text-rose-400 text-xs py-4">שגיאה בטעינת index.html: ${escapeHtml(err.message)}</div>`;
+        if (err.status !== 404) {
+          document.getElementById('modal-body').innerHTML = `<p class="text-rose-400 text-xs">שגיאה בטעינה: ${escapeHtml(err.message)}</p>`;
+          return;
+        }
       }
+
+      document.getElementById('modal-body').innerHTML = `
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex gap-1 bg-black/50 p-1 rounded-full border border-white/10">
+            <button type="button" id="btn-mode-code" onclick="toggleHtmlEditorPreview('code')" class="px-3 py-1 rounded-full text-xs bg-white/15 text-white font-semibold cursor-pointer">קוד HTML</button>
+            <button type="button" id="btn-mode-preview" onclick="toggleHtmlEditorPreview('preview')" class="px-3 py-1 rounded-full text-xs text-zinc-400 hover:text-white cursor-pointer">תצוגה מקדימה</button>
+          </div>
+          <span class="text-[11px] font-mono text-zinc-500" dir="ltr">${escapeHtml(repoName)}/index.html</span>
+        </div>
+        <textarea id="inline-html-editor" rows="16" dir="ltr" class="glass-input w-full rounded-2xl p-4 font-mono text-xs leading-relaxed">${escapeHtml(currentCode)}</textarea>
+        <iframe id="inline-html-preview" class="hidden w-full h-80 rounded-2xl bg-white border border-white/15" sandbox="allow-scripts"></iframe>
+      `;
+
+      document.getElementById('modal-footer').innerHTML = `
+        <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+        <button type="button" id="save-inline-html-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור ופרוס ל-Pages</button>
+      `;
+
+      document.getElementById('save-inline-html-btn').onclick = async () => {
+        const btn = document.getElementById('save-inline-html-btn');
+        btn.disabled = true;
+        btn.textContent = 'שומר...';
+        const updatedCode = document.getElementById('inline-html-editor').value;
+        try {
+          await pushFileToRepo(owner, repoName, 'index.html', updatedCode, 'Update index.html via AutoGit Studio', currentSha);
+          showToast('הקובץ נשמר ופריסת Pages החלה!', 'success');
+          closeModal();
+        } catch (err) {
+          showToast(`שגיאה בשמירה: ${err.message}`, 'error');
+          btn.disabled = false;
+          btn.textContent = 'שמור ופרוס ל-Pages';
+        }
+      };
     }
 
     function toggleHtmlEditorPreview(mode) {
@@ -3564,12 +4919,13 @@ ${vaultBlock}
     async function saveDocsReadme() {
       if (!state.user) return;
       const owner = state.user.login;
+      const targetRepo = state.activeConfigRepo || STUDIO_BACKEND_REPO;
       const newContent = document.getElementById('docs-markdown-textarea').value;
 
       try {
         const res = await pushFileToRepo(
           owner,
-          STUDIO_BACKEND_REPO,
+          targetRepo,
           'README.md',
           newContent,
           'Update README.md via AutoGit Studio',
@@ -3602,16 +4958,35 @@ ${vaultBlock}
     function openModal({ title, bodyHtml, footerHtml = '' }) {
       const backdrop = document.getElementById('glass-modal-backdrop');
       const modalBox = document.getElementById('glass-modal-box');
+      const closeXBtn = document.getElementById('modal-close-x-btn');
       modalBox.classList.remove('max-w-4xl');
       modalBox.classList.add('max-w-lg');
       document.getElementById('modal-title').textContent = title;
       document.getElementById('modal-body').innerHTML = bodyHtml;
       document.getElementById('modal-footer').innerHTML = footerHtml;
+      if (closeXBtn) {
+        const hasCancelBtn = /closeModal\(\)/.test(footerHtml);
+        closeXBtn.classList.toggle('hidden', hasCancelBtn);
+      }
       backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.add('modal-visible');
+      });
     }
 
     function closeModal() {
-      document.getElementById('glass-modal-backdrop').classList.add('hidden');
+      if (pairElapsedIntervalId) {
+        clearInterval(pairElapsedIntervalId);
+        pairElapsedIntervalId = null;
+      }
+      const backdrop = document.getElementById('glass-modal-backdrop');
+      if (!backdrop || backdrop.classList.contains('hidden')) return;
+      backdrop.classList.remove('modal-visible');
+      setTimeout(() => {
+        if (!backdrop.classList.contains('modal-visible')) {
+          backdrop.classList.add('hidden');
+        }
+      }, 240);
     }
 
     document.getElementById('glass-modal-backdrop').addEventListener('click', (e) => {
@@ -3620,27 +4995,34 @@ ${vaultBlock}
 
     function showToast(message, type = 'info') {
       const container = document.getElementById('toast-container');
+      if (!container) return;
       const pill = document.createElement('div');
       const accent =
         type === 'success' ? 'border-emerald-400/40 text-emerald-200' :
         type === 'error' ? 'border-rose-400/40 text-rose-200' :
         'border-white/20 text-white';
 
-      pill.className = `liquid-glass px-4 py-2.5 rounded-full text-xs font-medium ${accent} shadow-2xl transition-all duration-300 opacity-0 -translate-y-2`;
+      pill.className = `liquid-glass px-4 py-2.5 rounded-full text-xs font-medium ${accent} shadow-2xl transition-all duration-300 ease-out opacity-0 -translate-y-1`;
       pill.textContent = message;
       container.appendChild(pill);
 
       requestAnimationFrame(() => {
-        pill.classList.remove('opacity-0', '-translate-y-2');
+        pill.classList.remove('opacity-0', '-translate-y-1');
       });
 
       setTimeout(() => {
-        pill.classList.add('opacity-0', '-translate-y-2');
+        pill.classList.add('opacity-0', '-translate-y-1');
         setTimeout(() => pill.remove(), 300);
-      }, 3200);
+      }, 3000);
     }
 
     async function copyToClipboardSafe(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return;
+        } catch (_) {}
+      }
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.setAttribute('readonly', '');
@@ -3653,18 +5035,6 @@ ${vaultBlock}
       } finally {
         document.body.removeChild(ta);
       }
-    }
-
-    async function copyTextById(elId, btnEl) {
-      const text = document.getElementById(elId)?.textContent || '';
-      if (!text) return;
-      await copyToClipboardSafe(text);
-      if (btnEl) {
-        const orig = btnEl.textContent;
-        btnEl.textContent = 'הועתק!';
-        setTimeout(() => { btnEl.textContent = orig; }, 1600);
-      }
-      showToast('הועתק ללוח', 'success');
     }
 
     function escapeHtml(str) {
@@ -3680,9 +5050,12 @@ ${vaultBlock}
     }
 
     window.addEventListener('load', () => {
+      initIgloo3DScene();
       requestAnimationFrame(renderSphereFrame);
       renderDocsMarkdown();
       renderPaletteStopsUI();
+      setUsersSphereNeutral();
+      renderUserEntities();
       applyRepoGridCols(state.config.repoGridCols ?? 2, false);
 
       if (state.pat) {
@@ -3691,6 +5064,243 @@ ${vaultBlock}
         setSphereMode('initial');
       }
     });
+
+    /**
+     * ============================================================================
+     * 11. SPLINE-CAMERA TWINKLING STARFIELD ENGINE (Three.js + CatmullRom Rig)
+     * ============================================================================
+     */
+    function initIgloo3DScene() {
+      const canvas = document.getElementById('igloo-webgl-canvas');
+      if (!canvas || typeof THREE === 'undefined') return;
+
+      const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isMobile = window.innerWidth < 768;
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas,
+          alpha: true,
+          antialias: !isMobile,
+          powerPreference: 'high-performance'
+        });
+      } catch (_) {
+        return;
+      }
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x050507, 0.022);
+
+      const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 140);
+
+      const cameraRig = new THREE.Group();
+      cameraRig.add(camera);
+      scene.add(cameraRig);
+
+      const cameraSpline = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 2.2, 8),
+        new THREE.Vector3(-3.8, 1.4, -6),
+        new THREE.Vector3(4.6, -1.2, -22),
+        new THREE.Vector3(-4.2, 2.0, -38),
+        new THREE.Vector3(0.5, -1.4, -52)
+      ]);
+
+      const lookAtSpline = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.4, -8),
+        new THREE.Vector3(2.5, 0.8, -20),
+        new THREE.Vector3(-2.5, -0.6, -34),
+        new THREE.Vector3(1.5, 0.5, -48),
+        new THREE.Vector3(0, -0.8, -64)
+      ]);
+
+      const starCount = prefersReducedMotion ? 360 : (isMobile ? 850 : 1650);
+      const sPositions = new Float32Array(starCount * 3);
+      const sSizes = new Float32Array(starCount);
+      const sPhases = new Float32Array(starCount);
+      const sColors = new Float32Array(starCount * 3);
+
+      const starPalette = [
+        new THREE.Color(0xffffff),
+        new THREE.Color(0xbae6fd),
+        new THREE.Color(0xe2e8f0),
+        new THREE.Color(0x7dd3fc)
+      ];
+
+      for (let i = 0; i < starCount; i++) {
+        const spreadX = (Math.random() - 0.5) * 32;
+        const spreadY = (Math.random() - 0.5) * 22;
+        sPositions[i * 3] = spreadX;
+        sPositions[i * 3 + 1] = spreadY;
+        sPositions[i * 3 + 2] = 12 - Math.random() * 82;
+
+        const r = Math.random();
+        sSizes[i] = r > 0.85 ? 2.8 + Math.random() * 1.5 : 1.15 + Math.random() * 1.4;
+        sPhases[i] = Math.random() * Math.PI * 2;
+
+        const c = starPalette[Math.floor(Math.random() * starPalette.length)];
+        sColors[i * 3] = c.r;
+        sColors[i * 3 + 1] = c.g;
+        sColors[i * 3 + 2] = c.b;
+      }
+
+      const starGeo = new THREE.BufferGeometry();
+      starGeo.setAttribute('position', new THREE.BufferAttribute(sPositions, 3));
+      starGeo.setAttribute('aSize', new THREE.BufferAttribute(sSizes, 1));
+      starGeo.setAttribute('aPhase', new THREE.BufferAttribute(sPhases, 1));
+      starGeo.setAttribute('aColor', new THREE.BufferAttribute(sColors, 3));
+
+      const starUniforms = {
+        uTime: { value: 0 },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uTwinkleSpeed: { value: prefersReducedMotion ? 0.5 : 1.85 },
+        uFogColor: { value: scene.fog.color },
+        uFogDensity: { value: scene.fog.density }
+      };
+
+      const starMat = new THREE.ShaderMaterial({
+        uniforms: starUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: `
+          attribute float aSize;
+          attribute float aPhase;
+          attribute vec3 aColor;
+          uniform float uTime;
+          uniform float uPixelRatio;
+          uniform float uTwinkleSpeed;
+          varying float vAlpha;
+          varying float vFogFactor;
+          varying vec3 vColor;
+          uniform float uFogDensity;
+
+          void main() {
+            vColor = aColor;
+            vec3 pos = position;
+            pos.y += sin(uTime * 0.16 + aPhase) * 0.24;
+            pos.x += cos(uTime * 0.12 + aPhase * 1.3) * 0.2;
+
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            float dist = -mvPosition.z;
+
+            vFogFactor = exp(-uFogDensity * uFogDensity * dist * dist);
+
+            float twinkle = 0.5 + 0.5 * sin(uTime * uTwinkleSpeed + aPhase * 3.7);
+            twinkle = pow(twinkle, 1.45);
+
+            gl_PointSize = clamp((aSize * 18.0 * uPixelRatio * (0.7 + 0.55 * twinkle)) / max(1.0, dist), 1.4, 7.2);
+            float nearFade = smoothstep(0.5, 2.6, dist);
+            vAlpha = nearFade * vFogFactor * (0.28 + 0.72 * twinkle);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: `
+          varying float vAlpha;
+          varying vec3 vColor;
+
+          void main() {
+            vec2 uv = gl_PointCoord - vec2(0.5);
+            float d = length(uv);
+            if (d > 0.5) discard;
+
+            float core = exp(-d * d * 22.0);
+            float halo = smoothstep(0.5, 0.0, d) * 0.45;
+            float sparkle = max(0.0, 1.0 - abs(uv.x) * 12.0) * max(0.0, 1.0 - abs(uv.y) * 2.8)
+                          + max(0.0, 1.0 - abs(uv.y) * 12.0) * max(0.0, 1.0 - abs(uv.x) * 2.8);
+            float intensity = clamp(core + halo + sparkle * 0.38, 0.0, 1.0);
+
+            gl_FragColor = vec4(vColor, intensity * vAlpha);
+          }
+        `
+      });
+
+      const starField = new THREE.Points(starGeo, starMat);
+      scene.add(starField);
+
+      let targetScroll = 0.08;
+      let currentScroll = 0.08;
+      let lastTouchY = null;
+      const mouse = { x: 0, y: 0 };
+      const smoothedMouse = { x: 0, y: 0 };
+
+      window.addEventListener('wheel', (e) => {
+        if (prefersReducedMotion) return;
+        targetScroll += e.deltaY * 0.0014;
+        targetScroll = Math.max(0, Math.min(1, targetScroll));
+      }, { passive: true });
+
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length) lastTouchY = e.touches[0].clientY;
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (prefersReducedMotion || !e.touches || !e.touches.length) return;
+        const y = e.touches[0].clientY;
+        if (lastTouchY !== null) {
+          const dy = lastTouchY - y;
+          targetScroll += dy * 0.0022;
+          targetScroll = Math.max(0, Math.min(1, targetScroll));
+        }
+        lastTouchY = y;
+        mouse.x = (e.touches[0].clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(y / window.innerHeight) * 2 + 1;
+      }, { passive: true });
+
+      window.addEventListener('scroll', () => {
+        if (prefersReducedMotion) return;
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        if (maxScroll > 20) {
+          targetScroll = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+        }
+      }, { passive: true });
+
+      window.addEventListener('pointermove', (e) => {
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      }, { passive: true });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }, { passive: true });
+
+      const clock = new THREE.Clock();
+
+      function animateStars() {
+        const delta = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+        starUniforms.uTime.value = elapsed;
+
+        const ambientSplineOffset = prefersReducedMotion ? 0 : (Math.sin(elapsed * 0.14) * 0.5 + 0.5) * 0.22;
+        const effectiveScroll = Math.max(0, Math.min(1, currentScroll * 0.78 + ambientSplineOffset));
+
+        currentScroll += (targetScroll - currentScroll) * 4.5 * delta;
+        smoothedMouse.x += (mouse.x - smoothedMouse.x) * 4.2 * delta;
+        smoothedMouse.y += (mouse.y - smoothedMouse.y) * 4.2 * delta;
+
+        const camPos = cameraSpline.getPointAt(effectiveScroll);
+        const lookAtPos = lookAtSpline.getPointAt(effectiveScroll);
+
+        cameraRig.position.copy(camPos);
+        cameraRig.lookAt(lookAtPos);
+
+        camera.position.x = smoothedMouse.x * 2.4;
+        camera.position.y = smoothedMouse.y * 1.6;
+        camera.rotation.y = -smoothedMouse.x * 0.14;
+        camera.rotation.x = smoothedMouse.y * 0.1;
+        camera.rotation.z = -smoothedMouse.x * 0.09;
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(animateStars);
+      }
+
+      requestAnimationFrame(animateStars);
+    }
   </script>
 </body>
 </html>

@@ -479,6 +479,17 @@
       align-items: center;
       justify-content: center;
       user-select: none;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+    }
+
+    .users-sphere-stage:hover {
+      transform: scale(1.045);
+    }
+
+    .users-sphere-stage:active {
+      transform: scale(0.96);
     }
 
     #usersSphereBurstCanvas {
@@ -1460,11 +1471,13 @@
          TAB 6: USERS ENTITIES (tab-users)
          ========================================================= -->
     <section id="tab-users" class="tab-view pt-4">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h2 class="text-xl sm:text-2xl font-bold text-white">ניהול משתמשים</h2>
-          <p class="text-xs sm:text-sm text-zinc-400">יצירת ישויות משתמש עם שם ו-ID ייחודי בפורמט Base64 באורך 22 תווים</p>
-        </div>
+      <div class="flex items-center justify-end gap-4 mb-6">
+        <button type="button" onclick="refreshUserEntitiesFromCloud(this)" title="רענן משתמשים" aria-label="רענן משתמשים" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-white flex items-center gap-2 cursor-pointer">
+          <svg class="w-3.5 h-3.5 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          רענן
+        </button>
       </div>
 
       <form id="create-user-entity-form" onsubmit="handleCreateUserEntity(event)" class="content-surface rounded-3xl p-5 sm:p-6 mb-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -1483,21 +1496,28 @@
           placeholder="קישור לתמונה (URL אופציונלי)"
           class="glass-input flex-1 rounded-full px-4 py-2.5 text-xs font-mono"
         />
-        <button type="submit" class="liquid-btn-primary px-6 py-2.5 rounded-full font-semibold text-xs shrink-0 cursor-pointer">
-          צור ישות
-        </button>
+        <button type="submit" class="hidden" aria-hidden="true" tabindex="-1"></button>
       </form>
 
-      <!-- Centered Top Sphere for Users Management Feedback -->
+      <!-- Centered Top Interactive Sphere for Creating & Feedback in Users Management -->
       <div class="flex items-center justify-center mb-5">
-        <div id="usersSphereStage" class="users-sphere-stage" aria-hidden="true">
+        <div
+          id="usersSphereStage"
+          role="button"
+          tabindex="0"
+          onclick="triggerCreateUserFromSphere()"
+          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();triggerCreateUserFromSphere();}"
+          title="לחץ על הכדור ליצירת ישות"
+          aria-label="לחץ על הכדור ליצירת ישות"
+          class="users-sphere-stage"
+        >
           <canvas id="usersSphereBurstCanvas" width="240" height="240"></canvas>
           <canvas id="usersLiquidSphere" width="120" height="120"></canvas>
         </div>
       </div>
 
-      <div id="users-entities-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        <div class="col-span-full content-surface rounded-3xl p-8 text-center text-zinc-500 text-xs">
+      <div id="users-entities-list" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4 sm:gap-5 justify-items-center">
+        <div class="col-span-full w-full content-surface rounded-3xl p-8 text-center text-zinc-500 text-xs">
           עדיין לא נוצרו ישויות משתמש.
         </div>
       </div>
@@ -1875,13 +1895,16 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
     }
 
     function handleCreateUserEntity(event) {
-      event.preventDefault();
+      if (event && typeof event.preventDefault === 'function') {
+        event.preventDefault();
+      }
       const input = document.getElementById('user-entity-name-input');
       const avatarInput = document.getElementById('user-entity-avatar-input');
       const name = (input?.value || '').trim();
       const rawAvatar = (avatarInput?.value || '').trim();
       if (!name) {
         triggerUsersSphereError();
+        input?.focus();
         return;
       }
 
@@ -1918,6 +1941,27 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       renderUserEntities();
       syncUserEntitiesWithConfig(true);
       triggerUsersSphereSuccess();
+    }
+
+    function triggerCreateUserFromSphere() {
+      handleCreateUserEntity();
+    }
+
+    async function refreshUserEntitiesFromCloud(triggerBtn = null) {
+      if (!state.user) {
+        renderUserEntities();
+        return;
+      }
+      setRefreshIconSpinning(triggerBtn, true);
+      try {
+        await hydrateStudioConfigAndDocs();
+        renderUserEntities();
+        triggerUsersSphereSuccess();
+      } catch (err) {
+        triggerUsersSphereError();
+      } finally {
+        setRefreshIconSpinning(triggerBtn, false);
+      }
     }
 
     function getRepoDisplayLabel(repoName) {
@@ -1968,13 +2012,6 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         renderRepositoriesList(false);
         syncUserEntitiesWithConfig(true);
         triggerUsersSphereSuccess();
-
-        showToast(
-          shouldLink
-            ? `${targetUser.name} שויך לזוג ${pairLabel}`
-            : `השיוך של ${targetUser.name} הוסר מהזוג ${pairLabel}`,
-          shouldLink ? 'success' : 'info'
-        );
       };
 
       const renderUserRows = () => {
@@ -2101,7 +2138,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       renderUserEntities();
       renderRepositoriesList();
       syncUserEntitiesWithConfig(true);
-      showToast('השיוך הוסר', 'info');
+      triggerUsersSphereSuccess();
     }
 
     function openUserAvatarModal(entityId) {
@@ -2134,7 +2171,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       document.getElementById('save-user-avatar-btn').onclick = () => {
         const val = (document.getElementById('user-avatar-modal-input')?.value || '').trim();
         if (val && !/^https?:\/\/\S+$/i.test(val)) {
-          showToast('יש להזין קישור תקין המתחיל ב-http:// או https://', 'error');
+          triggerUsersSphereError();
           return;
         }
         state.userEntities = state.userEntities.map(u =>
@@ -2143,7 +2180,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         renderUserEntities();
         syncUserEntitiesWithConfig(true);
         closeModal();
-        showToast(val ? 'תמונת המשתמש עודכנה' : 'תמונת המשתמש הוסרה', 'success');
+        triggerUsersSphereSuccess();
       };
     }
 
@@ -2183,7 +2220,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       document.getElementById('save-edit-user-name-btn').onclick = () => {
         const nextName = (document.getElementById('edit-user-name-modal-input')?.value || '').trim();
         if (!nextName) {
-          showToast('שם המשתמש לא יכול להיות ריק', 'error');
+          triggerUsersSphereError();
           return;
         }
         const normalizedNext = nextName.toLowerCase();
@@ -2191,7 +2228,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           u => u.id !== entityId && typeof u.name === 'string' && u.name.trim().toLowerCase() === normalizedNext
         );
         if (duplicate) {
-          showToast('כבר קיים משתמש עם שם זה', 'error');
+          triggerUsersSphereError();
           return;
         }
 
@@ -2202,7 +2239,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         renderRepositoriesList();
         syncUserEntitiesWithConfig(true);
         closeModal();
-        showToast('שם המשתמש עודכן בהצלחה', 'success');
+        triggerUsersSphereSuccess();
       };
     }
 
@@ -2323,8 +2360,71 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         renderRepositoriesList();
         syncUserEntitiesWithConfig(true);
         closeModal();
-        showToast('המשתמש נמחק בהצלחה', 'info');
+        triggerUsersSphereSuccess();
       };
+    }
+
+    function sendFriendRequest(fromUserId, toUserId) {
+      if (!fromUserId || !toUserId || fromUserId === toUserId) return;
+      const sender = state.userEntities.find(u => u.id === fromUserId);
+      const receiver = state.userEntities.find(u => u.id === toUserId);
+      if (!sender || !receiver) return;
+
+      if ((sender.friends || []).includes(toUserId)) {
+        return;
+      }
+      if ((sender.incomingRequests || []).includes(toUserId)) {
+        acceptFriendRequest(fromUserId, toUserId);
+        return;
+      }
+
+      state.userEntities = state.userEntities.map(u => {
+        if (u.id === fromUserId) {
+          return normalizeUserEntity({
+            ...u,
+            outgoingRequests: [...(u.outgoingRequests || []), toUserId]
+          });
+        }
+        if (u.id === toUserId) {
+          return normalizeUserEntity({
+            ...u,
+            incomingRequests: [...(u.incomingRequests || []), fromUserId]
+          });
+        }
+        return u;
+      });
+
+      renderUserEntities();
+      syncUserEntitiesWithConfig(true);
+      triggerUsersSphereSuccess();
+    }
+
+    function acceptFriendRequest(userId, requesterId) {
+      if (!userId || !requesterId || userId === requesterId) return;
+
+      state.userEntities = state.userEntities.map(u => {
+        if (u.id === userId) {
+          return normalizeUserEntity({
+            ...u,
+            friends: [...(u.friends || []), requesterId],
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== requesterId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== requesterId)
+          });
+        }
+        if (u.id === requesterId) {
+          return normalizeUserEntity({
+            ...u,
+            friends: [...(u.friends || []), userId],
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== userId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== userId)
+          });
+        }
+        return u;
+      });
+
+      renderUserEntities();
+      syncUserEntitiesWithConfig(true);
+      triggerUsersSphereSuccess();
     }
 
     function sendFriendRequest(fromUserId, toUserId) {
@@ -2360,8 +2460,32 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
       renderUserEntities();
       syncUserEntitiesWithConfig(true);
-      triggerUsersSphereSuccess();
-      showToast(`בקשת חברות נשלחה אל ${receiver.name}`, 'success');
+    }
+
+    function removeFriendship(userId, friendId) {
+      if (!userId || !friendId || userId === friendId) return;
+      state.userEntities = state.userEntities.map(u => {
+        if (u.id === userId) {
+          return normalizeUserEntity({
+            ...u,
+            friends: (u.friends || []).filter(id => id !== friendId),
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== friendId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== friendId)
+          });
+        }
+        if (u.id === friendId) {
+          return normalizeUserEntity({
+            ...u,
+            friends: (u.friends || []).filter(id => id !== userId),
+            incomingRequests: (u.incomingRequests || []).filter(id => id !== userId),
+            outgoingRequests: (u.outgoingRequests || []).filter(id => id !== userId)
+          });
+        }
+        return u;
+      });
+
+      renderUserEntities();
+      syncUserEntitiesWithConfig(true);
     }
 
     function acceptFriendRequest(userId, requesterId) {
@@ -2537,7 +2661,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
       if (!state.userEntities.length) {
         container.innerHTML = `
-          <div class="col-span-full content-surface rounded-3xl p-8 text-center text-zinc-500 text-xs">
+          <div class="col-span-full w-full content-surface rounded-3xl p-8 text-center text-zinc-500 text-xs">
             עדיין לא נוצרו ישויות משתמש.
           </div>
         `;
@@ -2547,54 +2671,39 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       container.innerHTML = state.userEntities.map(u => {
         const friendsCount = Array.isArray(u.friends) ? u.friends.length : 0;
         const incomingCount = Array.isArray(u.incomingRequests) ? u.incomingRequests.length : 0;
-        const avatarBlock = u.avatarUrl
-          ? `<div class="relative w-11 h-11 rounded-full shrink-0 overflow-hidden border border-white/25 bg-white/5">
-               <img
-                 src="${escapeAttr(u.avatarUrl)}"
-                 alt="${escapeAttr(u.name)}"
-                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
-                 class="w-full h-full object-cover"
-               />
-               <div style="display:none" class="w-full h-full items-center justify-center bg-gradient-to-br from-white/20 via-sky-400/15 to-white/5 text-white/80">
-                 <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.85" viewBox="0 0 24 24">
-                   <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                 </svg>
-               </div>
+        const tooltipText = `${u.name}${friendsCount ? ` • ${friendsCount} חברים` : ''}${incomingCount ? ` • +${incomingCount} בקשה` : ''}`;
+
+        const avatarCircle = u.avatarUrl
+          ? `<img
+               src="${escapeAttr(u.avatarUrl)}"
+               alt="${escapeAttr(u.name)}"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+               class="w-full h-full object-cover"
+             />
+             <div style="display:none" class="w-full h-full items-center justify-center bg-gradient-to-br from-white/20 via-sky-400/15 to-white/5 text-white/85">
+               <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                 <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+               </svg>
              </div>`
-          : `<div class="w-11 h-11 rounded-full shrink-0 flex items-center justify-center border border-white/20 bg-gradient-to-br from-white/15 via-sky-400/10 to-white/5 text-white/75">
-               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.85" viewBox="0 0 24 24">
+          : `<div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-white/15 via-sky-400/10 to-white/5 text-white/80">
+               <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                  <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                </svg>
              </div>`;
 
         return `
-        <div
-          role="button"
-          tabindex="0"
+        <button
+          type="button"
           onclick="openUserActionsModal('${escapeAttr(u.id)}')"
-          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openUserActionsModal('${escapeAttr(u.id)}');}"
-          class="content-surface rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer hover:border-white/25 hover:bg-white/[0.03] active:scale-[0.99] transition-all"
+          title="${escapeAttr(tooltipText)}"
+          aria-label="${escapeAttr(u.name)}"
+          class="group relative w-20 h-20 sm:w-24 sm:h-24 rounded-full p-1 liquid-glass hover:border-sky-300/45 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center"
         >
-          <div class="flex items-center gap-3 min-w-0">
-            ${avatarBlock}
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 min-w-0">
-                <div class="font-bold text-sm text-white truncate">${escapeHtml(u.name)}</div>
-                ${incomingCount ? `<span title="${incomingCount} בקשות חברות ממתינות" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/35 shrink-0">+${incomingCount} בקשה</span>` : ''}
-              </div>
-              <div class="flex items-center gap-2 mt-1 min-w-0">
-                <div class="text-xs font-mono text-sky-300 truncate" dir="ltr">${escapeHtml(u.id)}</div>
-                ${friendsCount ? `<span class="text-[11px] text-emerald-300/90 shrink-0">• ${friendsCount} חברים</span>` : ''}
-              </div>
-            </div>
+          <div class="w-full h-full rounded-full overflow-hidden border border-white/25 bg-white/5">
+            ${avatarCircle}
           </div>
-
-          <div class="shrink-0 text-zinc-400 flex items-center">
-            <svg class="w-4 h-4 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-            </svg>
-          </div>
-        </div>
+          ${incomingCount ? `<span class="absolute -top-0.5 -right-0.5 min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold font-mono bg-amber-400 text-zinc-950 border-2 border-[#050507] flex items-center justify-center shadow-md">+${incomingCount}</span>` : ''}
+        </button>
       `;
       }).join('');
     }
@@ -3847,18 +3956,6 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         syncUserEntitiesWithConfig(true);
         if (actionType === 'approve' || actionType === 'add_friend' || actionType === 'send_request') {
           triggerUsersSphereSuccess();
-        }
-
-        if (actionType === 'approve') {
-          showToast(`אישרת בקשת חברות מ-${targetUser.name}`, 'success');
-        } else if (actionType === 'send_request') {
-          showToast(`בקשת חברות נשלחה ל-${targetUser.name}`, 'success');
-        } else if (actionType === 'cancel_outgoing') {
-          showToast(`בקשת החברות ל-${targetUser.name} בוטלה`, 'info');
-        } else if (actionType === 'decline_incoming') {
-          showToast(`בקשת החברות מ-${targetUser.name} נדחתה`, 'info');
-        } else if (actionType === 'remove_friend') {
-          showToast(`החברות עם ${targetUser.name} הוסרה`, 'info');
         }
       };
 

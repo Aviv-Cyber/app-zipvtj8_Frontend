@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050507" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AutoGit</title>
+  <title>AutoGit — סטודיו אוטומציה Full-Stack ללא שרת</title>
   <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
   <link id="dynamic-manifest" rel="manifest" href="" />
@@ -1560,6 +1560,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         repoGridCols: 2,
         repoAliases: {},
         repoAvatars: {},
+        pinnedPairs: [],
         userEntities: [],
         customPalettes: {
           initial: [...DEFAULT_PALETTES.initial],
@@ -3487,6 +3488,9 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           const resolvedReadyPalette = Array.isArray(parsed.readyPalette) && parsed.readyPalette.length === 5
             ? parsed.readyPalette
             : mergedCustomPalettes.ready;
+          const loadedPinnedPairs = Array.isArray(parsed.pinnedPairs)
+            ? Array.from(new Set(parsed.pinnedPairs.filter(s => typeof s === 'string' && s.trim())))
+            : [];
           const loadedEntities = Array.isArray(parsed.userEntities)
             ? parsed.userEntities
                 .filter(u => u && typeof u.id === 'string' && typeof u.name === 'string')
@@ -3499,6 +3503,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
             readyPalette: resolvedReadyPalette,
             customPalettes: mergedCustomPalettes,
             repoAliases: normalizedAliases,
+            pinnedPairs: loadedPinnedPairs,
             userEntities: loadedEntities
           };
           setUsersSphereNeutral();
@@ -4119,6 +4124,22 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       renderRepositoriesList();
     }
 
+    async function togglePinRepoPair(baseSlug) {
+      if (!baseSlug) return;
+      if (!Array.isArray(state.config.pinnedPairs)) {
+        state.config.pinnedPairs = [];
+      }
+      const isPinned = state.config.pinnedPairs.includes(baseSlug);
+      if (isPinned) {
+        state.config.pinnedPairs = state.config.pinnedPairs.filter(s => s !== baseSlug);
+      } else {
+        state.config.pinnedPairs = [baseSlug, ...state.config.pinnedPairs];
+      }
+      renderRepositoriesList();
+      await saveStudioConfig(false);
+      showToast(isPinned ? 'הזוג הוסר מההצמדה' : 'הזוג הוצמד לראש הרשימה', 'info');
+    }
+
     function renderRepositoriesList() {
       const container = document.getElementById('repos-container');
       if (!container) return;
@@ -4164,6 +4185,22 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       const owner = state.user.login;
       const filteredSet = new Set(filtered.map(r => r.name));
       const renderedNames = new Set();
+      const pinnedList = Array.isArray(state.config.pinnedPairs) ? state.config.pinnedPairs : [];
+      const pinnedSet = new Set(pinnedList);
+
+      const orderedFiltered = [...filtered].sort((a, b) => {
+        const slugA = getBaseSlug(a.name);
+        const slugB = getBaseSlug(b.name);
+        const isPairA = Boolean(slugA && filteredSet.has(`${slugA}_Frontend`) && filteredSet.has(`${slugA}_Backend`));
+        const isPairB = Boolean(slugB && filteredSet.has(`${slugB}_Frontend`) && filteredSet.has(`${slugB}_Backend`));
+        const pinIdxA = isPairA && pinnedSet.has(slugA) ? pinnedList.indexOf(slugA) : -1;
+        const pinIdxB = isPairB && pinnedSet.has(slugB) ? pinnedList.indexOf(slugB) : -1;
+
+        if (pinIdxA !== -1 && pinIdxB !== -1) return pinIdxA - pinIdxB;
+        if (pinIdxA !== -1) return -1;
+        if (pinIdxB !== -1) return 1;
+        return 0;
+      });
 
       const renderSingleRepoCard = (repo, insidePair = false) => {
         const baseSlug = getBaseSlug(repo.name);
@@ -4325,7 +4362,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
       const blocks = [];
 
-      for (const repo of filtered) {
+      for (const repo of orderedFiltered) {
         if (renderedNames.has(repo.name)) continue;
 
         const baseSlug = getBaseSlug(repo.name);
@@ -4344,7 +4381,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           const beRepo = repoByName.get(beName);
           const pairAlias = state.config.repoAliases?.[baseSlug] || '';
           const pairAvatar = state.config.repoAvatars?.[baseSlug] || '';
-
+          const isPinnedPair = pinnedSet.has(baseSlug);
           const pairCreatedTimestamps = [feRepo?.created_at, beRepo?.created_at]
             .filter(Boolean)
             .map(ts => Date.parse(ts))
@@ -4441,6 +4478,17 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
                       : `<span class="text-sm font-mono font-semibold text-zinc-200 truncate" dir="ltr">(${escapeHtml(baseSlug)})</span>`}
                   </div>
                   <div class="flex items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onclick="togglePinRepoPair('${escapeAttr(baseSlug)}')"
+                      title="${isPinnedPair ? 'בטל הצמדת זוג' : 'הצמד זוג למעלה'}"
+                      aria-label="${isPinnedPair ? 'בטל הצמדת זוג' : 'הצמד זוג למעלה'}"
+                      class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center ${isPinnedPair ? 'text-amber-300 border-amber-400/45 bg-amber-400/15' : 'text-zinc-300 hover:text-white'} shrink-0 cursor-pointer"
+                    >
+                      <svg class="w-3.5 h-3.5 ${isPinnedPair ? 'rotate-45' : ''} transition-transform duration-200" fill="${isPinnedPair ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 3l5 5-4 4v4l-2 2-4-4-6 6-1-1 6-6-4-4 2-2h4l4-4z" />
+                      </svg>
+                    </button>
                     <button
                       type="button"
                       onclick="openPairAvatarModal('${escapeAttr(baseSlug)}')"

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050507" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AutoGit</title>
+  <title>AutoGit — סטודיו אוטומציה Full-Stack ללא שרת</title>
   <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
   <link id="dynamic-manifest" rel="manifest" href="" />
@@ -1207,9 +1207,9 @@
             type="button"
             id="repo-search-clear-btn"
             onclick="clearRepoSearch()"
-            aria-label="נקה חיפוש"
             title="נקה חיפוש"
-            class="hidden absolute left-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full items-center justify-center bg-white/10 hover:bg-white/20 text-zinc-400 hover:text-white active:scale-90 transition-colors duration-150 cursor-pointer"
+            aria-label="נקה חיפוש"
+            class="hidden absolute left-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full items-center justify-center bg-white/10 hover:bg-white/20 text-zinc-400 hover:text-white transition-colors cursor-pointer"
           >
             <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -1353,9 +1353,6 @@
           <p class="text-xs sm:text-sm text-zinc-400">סנכרון הגדרות מול <code class="text-sky-300 font-mono" dir="ltr">.studio-config.json</code>, בדיקת Worker ועיצוב הכדור</p>
         </div>
         <div class="flex items-center gap-2.5">
-          <button type="button" onclick="openGifSearchSourcesModal()" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-emerald-300 cursor-pointer">
-            ניהול מקורות
-          </button>
           <button type="button" onclick="checkWorkerAndAppHealth()" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-sky-300 cursor-pointer">
             בדוק תקינות חיבור
           </button>
@@ -1387,6 +1384,20 @@
               <label for="setting-frontend-template" class="block text-xs text-zinc-400">מאגר תבנית Frontend</label>
               <input id="setting-frontend-template" type="text" dir="ltr" class="glass-input w-full rounded-2xl px-4 py-2.5 text-xs font-mono" />
             </div>
+          </div>
+
+          <div class="pt-1 flex items-center justify-between gap-3 bg-white/[0.03] border border-white/10 rounded-2xl px-4 py-3">
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-white">אתרי חיפוש GIF מותאמים</div>
+              <div class="text-[11px] text-zinc-400 truncate">תבנית כתובת עם <code class="text-sky-300 font-mono" dir="ltr">{query}</code> דרך Cloudflare</div>
+            </div>
+            <button
+              type="button"
+              onclick="openGifQuerySitesModal()"
+              class="glass-btn px-4 py-2 rounded-full text-xs font-semibold text-sky-300 hover:text-white shrink-0 cursor-pointer"
+            >
+              ניהול אתרי GIF
+            </button>
           </div>
 
           <!-- Diagnostics Readout -->
@@ -1567,7 +1578,7 @@
           <button
             type="button"
             id="user-gif-search-btn"
-            onclick="searchUserAvatarsGif()"
+            onclick="openGifSourcePickerModal()"
             class="glass-btn px-4 py-2 rounded-full text-xs font-semibold text-sky-300 hover:text-white shrink-0 cursor-pointer flex items-center gap-1.5"
           >
             <span>חפש GIF</span>
@@ -1762,9 +1773,11 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         readyPalette: [...DEFAULT_PALETTES.ready],
         glassTransparency: 0.42,
         repoGridCols: 2,
-        repoAliases: {},
-        repoAvatars: {},
-        pinnedPairs: [],
+      repoAliases: {},
+      repoAvatars: {},
+      repoLinks: {},
+      repoWorkflowSteps: {},
+      pinnedPairs: [],
       selectedGifSourceId: 'all',
       gifSearchSources: [
           { id: 'giphy-default', name: 'Giphy', urlTemplate: 'https://giphy.com/search/{query}', enabled: true },
@@ -2059,6 +2072,104 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       handleUserGifInputChange();
     }
 
+    function handleUserGifSourceChange(sourceId) {
+      state.selectedGifSourceId = sourceId || 'all';
+      addLog({
+        level: 'info',
+        source: 'GIF_SOURCE',
+        action: `Selected GIF source updated to "${state.selectedGifSourceId}"`,
+        details: JSON.stringify((state.config.gifSearchSources || []).map(s => ({ id: s.id, name: s.name, tpl: s.urlTemplate, enabled: s.enabled })))
+      });
+      if (state.user) queueStudioConfigSave(false);
+    }
+
+    function openGifSourcePickerModal() {
+      const allSources = Array.isArray(state.config.gifSearchSources) ? state.config.gifSearchSources : [];
+      const enabledQuerySources = allSources.filter(
+        s => s && s.enabled !== false && typeof s.urlTemplate === 'string' && !/\{num\}|\{id\}/i.test(s.urlTemplate)
+      );
+
+      const sourcesToShow = enabledQuerySources.length
+        ? enabledQuerySources
+        : [{ id: 'giphy-default', name: 'Giphy', urlTemplate: 'https://giphy.com/search/{query}', enabled: true }];
+
+      const currentSelected = state.selectedGifSourceId || 'all';
+
+      addLog({
+        level: 'info',
+        source: 'GIF_PICKER',
+        action: `Opened GIF source picker (current="${currentSelected}")`,
+        details: `enabledQuerySources=${sourcesToShow.map(s => `${s.id}:${s.urlTemplate}`).join(' | ')}`
+      });
+
+      openModal({
+        title: 'בחר מקור לחיפוש GIF',
+        bodyHtml: `
+          <div class="space-y-2.5">
+            <p class="text-xs text-zinc-400">בחר מאיזה מקור להביא את תוצאות ה-GIF:</p>
+            <div class="space-y-2">
+              <button
+                type="button"
+                data-pick-gif-source="all"
+                class="gif-source-choice-btn w-full flex items-center justify-between gap-3 p-3 rounded-2xl border text-right transition-all cursor-pointer ${
+                  currentSelected === 'all'
+                    ? 'bg-sky-500/15 border-sky-400/45 text-white'
+                    : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-zinc-200'
+                }"
+              >
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white">כל המקורות</div>
+                  <div class="text-[11px] text-zinc-400 truncate">חיפוש בכל אתרי ה-GIF הפעילים</div>
+                </div>
+                <span class="text-xs font-mono text-sky-300 shrink-0">${sourcesToShow.length} מקורות</span>
+              </button>
+
+              ${sourcesToShow.map(src => {
+                const isSelected = currentSelected === src.id;
+                return `
+                  <button
+                    type="button"
+                    data-pick-gif-source="${escapeAttr(src.id)}"
+                    class="gif-source-choice-btn w-full flex items-center justify-between gap-3 p-3 rounded-2xl border text-right transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-sky-500/15 border-sky-400/45 text-white'
+                        : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/10 text-zinc-200'
+                    }"
+                  >
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-white truncate">${escapeHtml(src.name || 'מקור GIF')}</div>
+                      <div class="text-[11px] font-mono text-sky-300/80 truncate" dir="ltr">${escapeHtml(src.urlTemplate)}</div>
+                    </div>
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0 ${isSelected ? 'bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.85)]' : 'bg-white/15'}"></span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+        `
+      });
+
+      document.querySelectorAll('.gif-source-choice-btn').forEach(btn => {
+        btn.onclick = () => {
+          const pickedId = btn.getAttribute('data-pick-gif-source') || 'all';
+          addLog({
+            level: 'info',
+            source: 'GIF_PICK',
+            action: `User picked sourceId="${pickedId}"`,
+            details: `previous="${state.selectedGifSourceId || 'all'}"`
+          });
+          handleUserGifSourceChange(pickedId);
+          closeModal();
+          setTimeout(() => {
+            searchUserAvatarsGif(pickedId);
+          }, 120);
+        };
+      });
+    }
+
     function openGifSearchSourcesModal() {
       const defaultSources = [
         { id: 'google-anim', name: 'Google Images Animated', urlTemplate: 'https://www.google.com/search?q={query}&udm=2&tbs=itp:animated', enabled: true },
@@ -2082,29 +2193,51 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       };
 
       state.config.gifSearchSources = state.config.gifSearchSources.map(normalizeSourceItem);
+    }
 
-      const renderSourcesList = () => {
-        const listEl = document.getElementById('gif-sources-list');
+    function openGifQuerySitesModal() {
+      const defaultQuerySites = [
+        { id: 'giphy-explore', name: 'Giphy Explore', urlTemplate: 'https://giphy.com/explore/{query}', enabled: true },
+        { id: 'giphy-search', name: 'Giphy Search', urlTemplate: 'https://giphy.com/search/{query}', enabled: true }
+      ];
+
+      const currentList = Array.isArray(state.config.gifSearchSources)
+        ? state.config.gifSearchSources.filter(s => s && typeof s.urlTemplate === 'string' && !/\{num\}|\{id\}/i.test(s.urlTemplate))
+        : [];
+
+      if (!currentList.length) {
+        state.config.gifSearchSources = [...defaultQuerySites];
+      }
+
+      const getQuerySites = () =>
+        (Array.isArray(state.config.gifSearchSources) ? state.config.gifSearchSources : [])
+          .filter(s => s && typeof s.urlTemplate === 'string' && !/\{num\}|\{id\}/i.test(s.urlTemplate));
+
+      const renderQuerySitesList = () => {
+        const listEl = document.getElementById('gif-query-sites-list');
         if (!listEl) return;
-        const sources = state.config.gifSearchSources || [];
-        listEl.innerHTML = sources.map((src, idx) => {
-          const hasNumToken = /\{num\}|\{id\}/i.test(src.urlTemplate);
-          return `
+        const sites = getQuerySites();
+
+        if (!sites.length) {
+          listEl.innerHTML = `<div class="text-center text-xs text-zinc-500 py-4">אין אתרי חיפוש מוגדרים כרגע.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = sites.map((site) => `
           <div class="flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-white/[0.04] border border-white/10">
             <div class="min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-xs font-bold text-white truncate">${escapeHtml(/^porn$/i.test(src.name.trim()) ? '18+' : src.name)}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono ${src.enabled ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-zinc-800 text-zinc-400 border border-white/10'}">${src.enabled ? 'פעיל' : 'כבוי'}</span>
-                ${hasNumToken ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-sky-500/15 text-sky-300 border border-sky-500/30" dir="ltr">${escapeHtml(src.minNum)}–${escapeHtml(src.maxNum)}</span>` : ''}
+                <span class="text-xs font-bold text-white truncate">${escapeHtml(site.name || 'אתר GIF')}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono ${site.enabled !== false ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-zinc-800 text-zinc-400 border border-white/10'}">${site.enabled !== false ? 'פעיל' : 'כבוי'}</span>
               </div>
-              <div class="text-[11px] font-mono text-sky-300/80 truncate mt-0.5" dir="ltr">${escapeHtml(src.urlTemplate)}</div>
+              <div class="text-[11px] font-mono text-sky-300/80 truncate mt-0.5" dir="ltr">${escapeHtml(site.urlTemplate)}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
-                data-toggle-idx="${idx}"
-                title="${src.enabled ? 'השבת מקור' : 'הפעל מקור'}"
-                class="glass-btn w-8 h-8 min-h-0 rounded-full flex items-center justify-center ${src.enabled ? 'text-emerald-300' : 'text-zinc-400'} cursor-pointer"
+                data-toggle-site-id="${escapeAttr(site.id)}"
+                title="${site.enabled !== false ? 'השבת אתר' : 'הפעל אתר'}"
+                class="glass-btn w-8 h-8 min-h-0 rounded-full flex items-center justify-center ${site.enabled !== false ? 'text-emerald-300' : 'text-zinc-400'} cursor-pointer"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
@@ -2112,8 +2245,8 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
               </button>
               <button
                 type="button"
-                data-del-idx="${idx}"
-                title="מחק מקור"
+                data-del-site-id="${escapeAttr(site.id)}"
+                title="מחק אתר"
                 class="glass-btn w-8 h-8 min-h-0 rounded-full flex items-center justify-center text-rose-400 hover:bg-rose-500/15 cursor-pointer"
               >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -2122,47 +2255,44 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
               </button>
             </div>
           </div>
-        `;
-        }).join('');
+        `).join('');
 
-        listEl.querySelectorAll('[data-toggle-idx]').forEach(btn => {
+        listEl.querySelectorAll('[data-toggle-site-id]').forEach(btn => {
           btn.onclick = () => {
-            const i = Number(btn.getAttribute('data-toggle-idx'));
-            if (state.config.gifSearchSources[i]) {
-              state.config.gifSearchSources[i].enabled = !state.config.gifSearchSources[i].enabled;
-              renderSourcesList();
-              queueStudioConfigSave(false);
-            }
+            const targetId = btn.getAttribute('data-toggle-site-id');
+            state.config.gifSearchSources = (state.config.gifSearchSources || []).map(item =>
+              item.id === targetId ? { ...item, enabled: item.enabled === false ? true : false } : item
+            );
+            renderQuerySitesList();
+            queueStudioConfigSave(false);
           };
         });
 
-        listEl.querySelectorAll('[data-del-idx]').forEach(btn => {
+        listEl.querySelectorAll('[data-del-site-id]').forEach(btn => {
           btn.onclick = () => {
-            const i = Number(btn.getAttribute('data-del-idx'));
-            state.config.gifSearchSources.splice(i, 1);
-            renderSourcesList();
+            const targetId = btn.getAttribute('data-del-site-id');
+            state.config.gifSearchSources = (state.config.gifSearchSources || []).filter(item => item.id !== targetId);
+            renderQuerySitesList();
             queueStudioConfigSave(false);
           };
         });
       };
 
       openModal({
-        title: 'ניהול מקורות חיפוש',
+        title: 'ניהול אתרי חיפוש GIF ({query})',
         bodyHtml: `
           <div class="space-y-3.5">
-            <p class="text-xs text-zinc-400">הגדר URL עם <code class="text-sky-300 font-mono" dir="ltr">{num}</code> (לדוגמה <code class="text-sky-300 font-mono" dir="ltr">https://cdn.example.com/gifs/{num}.gif</code>) וטווח מספרים (ברירת מחדל <code class="text-emerald-300 font-mono" dir="ltr">10000–40000</code>). בבחירת המקור יוחזרו לינקים רנדומליים מהטווח.</p>
+            <p class="text-xs text-zinc-400 leading-relaxed">
+              הזן כתובת עם <code class="text-sky-300 font-mono" dir="ltr">{query}</code> (לדוגמה <code class="text-sky-300 font-mono" dir="ltr">https://giphy.com/explore/{query}</code>). אם לא תכתוב <code class="text-sky-300 font-mono" dir="ltr">{query}</code>, נוסיף אותו אוטומטית לחיפוש.
+            </p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input id="new-gif-source-name" type="text" placeholder="שם המקור (למשל: GIF Range)" class="glass-input rounded-2xl px-3.5 py-2 text-xs" />
-              <input id="new-gif-source-url" type="url" dir="ltr" placeholder="https://example.com/path/{num}.gif" class="glass-input rounded-2xl px-3.5 py-2 text-xs font-mono" />
+              <input id="new-gif-query-site-name" type="text" placeholder="שם האתר (למשל: Giphy)" class="glass-input rounded-2xl px-3.5 py-2 text-xs" />
+              <input id="new-gif-query-site-url" type="url" dir="ltr" placeholder="https://example.com/search/{query}" class="glass-input rounded-2xl px-3.5 py-2 text-xs font-mono" />
             </div>
-            <div class="grid grid-cols-2 gap-2">
-              <input id="new-gif-source-min" type="number" dir="ltr" value="10000" placeholder="התחלת טווח (10000)" class="glass-input rounded-2xl px-3.5 py-2 text-xs font-mono" />
-              <input id="new-gif-source-max" type="number" dir="ltr" value="40000" placeholder="סוף טווח (40000)" class="glass-input rounded-2xl px-3.5 py-2 text-xs font-mono" />
-            </div>
-            <button type="button" id="add-gif-source-btn" class="glass-btn px-4 py-2 rounded-full text-xs font-semibold text-sky-300 hover:text-white cursor-pointer">
-              + הוסף מקור
+            <button type="button" id="add-gif-query-site-btn" class="glass-btn px-4 py-2 rounded-full text-xs font-semibold text-sky-300 hover:text-white cursor-pointer">
+              + הוסף אתר עם {query}
             </button>
-            <div id="gif-sources-list" class="space-y-2 max-h-[38dvh] overflow-y-auto pr-0.5"></div>
+            <div id="gif-query-sites-list" class="space-y-2 max-h-[38dvh] overflow-y-auto pr-0.5"></div>
           </div>
         `,
         footerHtml: `
@@ -2170,40 +2300,47 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         `
       });
 
-      document.getElementById('add-gif-source-btn').onclick = () => {
-        const nameVal = (document.getElementById('new-gif-source-name')?.value || '').trim();
-        const urlVal = (document.getElementById('new-gif-source-url')?.value || '').trim();
-        const rawMin = Number(document.getElementById('new-gif-source-min')?.value);
-        const rawMax = Number(document.getElementById('new-gif-source-max')?.value);
+      document.getElementById('add-gif-query-site-btn').onclick = () => {
+        const nameVal = (document.getElementById('new-gif-query-site-name')?.value || '').trim();
+        let urlVal = (document.getElementById('new-gif-query-site-url')?.value || '').trim();
 
-        if (!nameVal || !/^https?:\/\/\S+/i.test(urlVal)) {
-          showToast('יש להזין שם מקור וכתובת תקינה המתחילה ב-http:// או https://', 'error');
+        if (!/^https?:\/\/\S+/i.test(urlVal)) {
+          showToast('יש להזין כתובת תקינה המתחילה ב-http:// או https://', 'error');
           return;
         }
 
-        const minNum = Number.isFinite(rawMin) ? Math.min(rawMin, Number.isFinite(rawMax) ? rawMax : rawMin) : 10000;
-        const maxNum = Number.isFinite(rawMax) ? Math.max(rawMax, minNum) : Math.max(40000, minNum);
+        if (!/\{query\}/i.test(urlVal)) {
+          urlVal = urlVal.includes('?') ? `${urlVal}&q={query}` : `${urlVal.replace(/\/+$/, '')}/{query}`;
+        }
 
-        const normalizedUrl = /\{num\}|\{id\}|\{query\}/i.test(urlVal)
-          ? urlVal
-          : `${urlVal.replace(/\/+$/, '')}/{num}.gif`;
+        let cleanName = nameVal;
+        if (!cleanName) {
+          try {
+            cleanName = new URL(urlVal.replace(/\{query\}/gi, 'gif')).hostname.replace(/^www\./i, '');
+          } catch (_) {
+            cleanName = 'אתר GIF';
+          }
+        }
+
+        if (!Array.isArray(state.config.gifSearchSources)) {
+          state.config.gifSearchSources = [];
+        }
 
         state.config.gifSearchSources.push({
-          id: `custom-${Date.now()}`,
-          name: nameVal,
-          urlTemplate: normalizedUrl,
-          minNum,
-          maxNum,
+          id: `qsite-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: cleanName,
+          urlTemplate: urlVal,
           enabled: true
         });
-        document.getElementById('new-gif-source-name').value = '';
-        document.getElementById('new-gif-source-url').value = '';
-        renderSourcesList();
-        queueStudioConfigSave(false);
-        showToast('המקור נשמר בהצלחה', 'success');
+
+        document.getElementById('new-gif-query-site-name').value = '';
+        document.getElementById('new-gif-query-site-url').value = '';
+        renderQuerySitesList();
+        queueStudioConfigSave(true);
+        showToast('אתר ה-GIF נשמר בהצלחה', 'success');
       };
 
-      renderSourcesList();
+      renderQuerySitesList();
     }
 
     function generateRandomRangeGifUrls(src, count = 8) {
@@ -2246,97 +2383,74 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       }
     }
 
-    async function resolveGifToBlobPreview(rawUrl, imgEl, fallbackUrl = '') {
-      if (!imgEl || !rawUrl) return;
-      const tryUrls = fallbackUrl ? [rawUrl, fallbackUrl] : [rawUrl];
-      for (const candidate of tryUrls) {
-        try {
-          const res = await fetch(candidate, { referrerPolicy: 'no-referrer' });
-          if (!res.ok) continue;
-          const blob = await res.blob();
-          if (!blob || !blob.size) continue;
-          const objUrl = URL.createObjectURL(blob);
-          _gifActiveBlobUrls.push(objUrl);
-          imgEl.src = objUrl;
-          return;
-        } catch (_) {}
-      }
-
-      // Direct image fallback when remote CDN does not send Access-Control-Allow-Origin headers
-      imgEl.referrerPolicy = 'no-referrer';
-      imgEl.onerror = () => {
-        if (fallbackUrl && imgEl.dataset.triedFallback !== '1') {
-          imgEl.dataset.triedFallback = '1';
-          imgEl.src = fallbackUrl;
-          return;
-        }
-        imgEl.closest('a, button')?.remove();
-      };
-      imgEl.src = rawUrl;
-    }
-
-    function renderMaskedGifResultsGrid(grid, urls, enableGiphyFallback = false) {
+    function renderMaskedGifResultsGrid(grid, urls, isQuerySearch = true) {
       if (!grid) return;
       clearGifBlobRegistry();
 
-      const items = urls.map((url) => {
-        const idx = _gifResultRegistry.push(url) - 1;
+      const validUrls = Array.isArray(urls)
+        ? urls.filter(u => typeof u === 'string' && /^https?:\/\//i.test(u.trim()))
+        : [];
+
+      if (!validUrls.length) {
+        grid.innerHTML = `<div class="col-span-full text-center text-xs text-zinc-400 py-3">לא נמצאו תוצאות.</div>`;
+        return;
+      }
+
+      grid.classList.remove('hidden');
+      grid.innerHTML = validUrls.map((rawUrl, idx) => {
+        const cleanUrl = rawUrl.trim();
+        const regIdx = _gifResultRegistry.push(cleanUrl) - 1;
+        let previewUrl = cleanUrl;
+        const giphyMatch = cleanUrl.match(/giphy\.com\/media\/([a-zA-Z0-9_-]{6,26})\//i);
+        if (giphyMatch && giphyMatch[1]) {
+          previewUrl = `https://media.giphy.com/media/${giphyMatch[1]}/200w.gif`;
+        }
+
+        const labelText = isQuerySearch ? `GIF #${idx + 1}` : `18+ #${idx + 1}`;
         return `
-          <a
-            href="javascript:void(0)"
-            onclick="event.preventDefault(); selectAndCopyUserGifByIndex(${idx}, this); return false;"
-            aria-label="בחר והעתק GIF"
-            class="group relative block aspect-square rounded-2xl overflow-hidden border border-white/15 hover:border-sky-300/75 bg-black/50 transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+          <button
+            type="button"
+            data-gif-reg-idx="${regIdx}"
+            title="${escapeAttr(labelText)}"
+            aria-label="${escapeAttr(labelText)}"
+            class="gif-result-tile group relative aspect-square rounded-2xl overflow-hidden border border-white/15 bg-black/50 hover:border-sky-300/60 transition-all cursor-pointer"
           >
             <img
-              data-gif-idx="${idx}"
-              src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-              alt="GIF"
+              src="${escapeAttr(previewUrl)}"
+              alt="${escapeAttr(labelText)}"
+              loading="eager"
+              decoding="async"
+              onerror="if(this.src!=='${escapeAttr(cleanUrl)}'){this.src='${escapeAttr(cleanUrl)}';}else{this.closest('.gif-result-tile')?.classList.add('opacity-35');}"
               class="w-full h-full object-cover"
             />
-            <span class="gif-copied-badge opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute inset-0 bg-black/50 backdrop-blur-[2px] flex items-center justify-center text-white">
+            <span class="gif-copied-badge opacity-0 group-hover:opacity-100 transition-opacity absolute inset-0 bg-black/45 flex items-center justify-center text-white">
               <svg class="w-5 h-5 drop-shadow" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
                 <rect x="9" y="9" width="11" height="11" rx="2.5" />
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
               </svg>
             </span>
-          </a>
+          </button>
         `;
-      });
+      }).join('');
 
-      grid.classList.remove('hidden');
-      grid.innerHTML = items.join('');
-
-      grid.querySelectorAll('img[data-gif-idx]').forEach((imgEl) => {
-        const idx = Number(imgEl.getAttribute('data-gif-idx'));
-        const originalUrl = _gifResultRegistry[idx] || '';
-        const fallbackUrl = enableGiphyFallback && originalUrl.includes('media.giphy.com')
-          ? originalUrl.replace('media.giphy.com', 'i.giphy.com')
-          : '';
-        resolveGifToBlobPreview(originalUrl, imgEl, fallbackUrl);
+      grid.querySelectorAll('.gif-result-tile').forEach(tile => {
+        tile.onclick = () => {
+          const idx = Number(tile.getAttribute('data-gif-reg-idx'));
+          const chosenUrl = _gifResultRegistry[idx] || '';
+          if (chosenUrl) {
+            selectAndCopyUserGif(chosenUrl, tile);
+          }
+        };
       });
     }
 
-    function selectAndCopyUserGifByIndex(idx, btnEl = null) {
-      const url = _gifResultRegistry[idx];
-      if (!url) return;
-      selectAndCopyUserGif(url, btnEl);
-    }
-
-    async function searchUserAvatarsGif() {
+    async function searchUserAvatarsGif(explicitSourceId = null) {
       const input = document.getElementById('user-gif-search-input');
       const grid = document.getElementById('user-gif-results-grid');
       const btn = document.getElementById('user-gif-search-btn');
       const rawQuery = (input?.value || '').trim();
 
       if (!grid) return;
-
-      const giphySources = (Array.isArray(state.config.gifSearchSources) ? state.config.gifSearchSources : [])
-        .filter(s => s && s.enabled !== false && /giphy\.com/i.test(String(s.urlTemplate || '')));
-
-      const chosenSources = giphySources.length
-        ? giphySources
-        : [{ id: 'giphy-default', name: 'Giphy', urlTemplate: 'https://giphy.com/search/{query}', enabled: true }];
 
       const gifUrls = [];
       grid.classList.remove('hidden');
@@ -2346,107 +2460,277 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       if (btn) btn.disabled = true;
 
       try {
-        const effectiveQuery = rawQuery || 'gif';
-        const encodedQ = encodeURIComponent(effectiveQuery);
+        const effectiveQuery = rawQuery || 'avatar';
+        const encodedQuery = encodeURIComponent(effectiveQuery);
+        const plusQuery = encodeURIComponent(effectiveQuery.replace(/\s+/g, '+'));
+        const slugQuery = encodeURIComponent(
+          effectiveQuery
+            .toLowerCase()
+            .replace(/\s+/g, '-')
+            .replace(/[^a-z0-9\u0590-\u05ff_-]+/gi, '')
+            .replace(/^-+|-+$/g, '') || 'avatar'
+        );
 
-        const decodeCandidateUrl = (raw) => {
-          if (!raw || typeof raw !== 'string') return '';
-          let val = raw
-            .replace(/\\u003d/gi, '=')
-            .replace(/\\u0026/gi, '&')
-            .replace(/\\u002f/gi, '/')
-            .replace(/\\\//g, '/')
-            .replace(/&amp;/gi, '&')
-            .trim();
-          for (let i = 0; i < 3; i++) {
-            try {
-              const dec = decodeURIComponent(val);
-              if (dec === val) break;
-              val = dec;
-            } catch (_) {
-              break;
+        const pushGifCandidate = (rawUrl) => {
+          if (!rawUrl || typeof rawUrl !== 'string') return;
+          let clean = rawUrl.replace(/\\u002F/gi, '/').replace(/&amp;/g, '&').trim();
+          if (clean.startsWith('//')) clean = `https:${clean}`;
+          if (!/^https?:\/\//i.test(clean)) return;
+          if (/\.(?:woff2?|ttf|eot|css|js|svg)(?:$|[?#])/i.test(clean)) return;
+          if (/googleusercontent\.com\/static\/|google\.com\/logos\/|gstatic\.com\/images\/branding/i.test(clean)) return;
+          if (!gifUrls.includes(clean)) gifUrls.push(clean);
+        };
+
+        const pushGiphyId = (id) => {
+          if (!id || id.length < 8 || id.length > 26) return;
+          if (/^(giphy|media|search|gifs|stickers|explore|trending|channels|undefined|null)$/i.test(id)) return;
+          pushGifCandidate(`https://media.giphy.com/media/${id}/giphy.gif`);
+        };
+
+        const extractGifLinksFromPayload = (text, sourceUrl = '') => {
+          if (!text) return;
+          const beforeTotal = gifUrls.length;
+
+          // 1. Giphy IDs & media URLs
+          const giphyPatterns = [
+            /https?:\/\/media\d*\.giphy\.com\/media\/([a-zA-Z0-9_-]{6,26})\//gi,
+            /https?:\/\/i\.giphy\.com\/media\/([a-zA-Z0-9_-]{6,26})\//gi,
+            /https?:\/\/giphy\.com\/gifs\/(?:[^"'\s/?#]+-)?([a-zA-Z0-9_-]{6,26})(?:[/?#"']|$)/gi,
+            /"id"\s*:\s*"([a-zA-Z0-9_-]{6,26})"/gi
+          ];
+          for (const pat of giphyPatterns) {
+            let m;
+            while ((m = pat.exec(text)) !== null) {
+              if (m[1]) pushGiphyId(m[1]);
             }
           }
-          return val;
+
+          // 2. Direct animated GIF / image URLs from any custom or search source
+          const directMediaPatterns = [
+            /https?:\/\/[^"'\s<>\\]+\.gif(?:\?[^"'\s<>\\]*)?/gi,
+            /https?:\/\/encrypted-tbn\d*\.gstatic\.com\/images\?[^"'\s<>\\]+/gi,
+            /https?:\/\/[^"'\s<>\\]*(?:tenor|media1\.tenor|c\.tenor|images\.pexels|images\.unsplash)[^"'\s<>\\]*(?:\.gif|\/images\/)[^"'\s<>\\]*/gi
+          ];
+          for (const pat of directMediaPatterns) {
+            let m;
+            while ((m = pat.exec(text)) !== null) {
+              if (m[0]) pushGifCandidate(m[0]);
+            }
+          }
+
+          // 3. Parse HTML <img> tags when available
+          if (typeof DOMParser !== 'undefined' && /<img\b/i.test(text)) {
+            try {
+              const doc = new DOMParser().parseFromString(text, 'text/html');
+              doc.querySelectorAll('img').forEach(img => {
+                const candidate = img.getAttribute('data-src') || img.getAttribute('src') || '';
+                if (!candidate) return;
+                if (/\.gif(?:$|[?#])/i.test(candidate) || /tenor\.com|giphy\.com|gstatic\.com\/images/i.test(candidate)) {
+                  pushGifCandidate(candidate);
+                }
+              });
+            } catch (_) {}
+          }
+
+          // 4. Fallback if JSON array of URLs was returned
+          try {
+            const parsed = JSON.parse(text);
+            const list = Array.isArray(parsed)
+              ? parsed
+              : (Array.isArray(parsed?.items) ? parsed.items : (Array.isArray(parsed?.results) ? parsed.results : []));
+            for (const item of list) {
+              if (typeof item === 'string') pushGifCandidate(item);
+              else if (item?.url) pushGifCandidate(item.url);
+              else if (item?.gifUrl) pushGifCandidate(item.gifUrl);
+            }
+          } catch (_) {}
+
+          const addedCount = gifUrls.length - beforeTotal;
+          addLog({
+            level: addedCount > 0 ? 'success' : 'info',
+            source: 'GIF_PARSE',
+            action: `Parsed payload for ${sourceUrl} -> +${addedCount} candidate(s)`,
+            details: `totalCandidates=${gifUrls.length} | sampleCandidates=${gifUrls.slice(-3).join(' , ') || 'none'}`
+          });
         };
 
-        const extractGiphyLinksFromPayload = (payloadText) => {
-          if (!payloadText || typeof payloadText !== 'string') return [];
-          const found = [];
-          const seenIds = new Set();
+        const workerBase = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+        const allQuerySites = (Array.isArray(state.config.gifSearchSources) ? state.config.gifSearchSources : [])
+          .filter(s => s && s.enabled !== false && typeof s.urlTemplate === 'string' && !/\{num\}|\{id\}/i.test(s.urlTemplate));
 
-          const pushGiphyId = (id) => {
-            if (!id || id.length < 8 || id.length > 26 || seenIds.has(id)) return;
-            if (/^(giphy|media|search|gifs|stickers|explore|trending)$/i.test(id)) return;
-            seenIds.add(id);
-            found.push(`https://media.giphy.com/media/${id}/giphy.gif`);
-          };
+        const selectEl = document.getElementById('user-gif-source-select');
+        const chosenSourceId = (explicitSourceId || selectEl?.value || state.selectedGifSourceId || 'all').trim();
+        state.selectedGifSourceId = chosenSourceId;
+        if (selectEl && selectEl.value !== chosenSourceId) {
+          selectEl.value = chosenSourceId;
+        }
 
-          for (const m of payloadText.matchAll(/media[0-9]*\.giphy\.com(?:\\\/|\/)media(?:\\\/|\/)(?:v1\.[^"'\\\s<>\/]+(?:\\\/|\/))?([A-Za-z0-9_-]{8,26})(?:\\\/|\/)/gi)) {
-            pushGiphyId(m[1]);
-          }
-          for (const m of payloadText.matchAll(/i\.giphy\.com(?:\\\/|\/)(?:media(?:\\\/|\/))?([A-Za-z0-9_-]{8,26})\.(?:gif|webp)/gi)) {
-            pushGiphyId(m[1]);
-          }
-          for (const m of payloadText.matchAll(/giphy\.com(?:\\\/|\/)gifs(?:\\\/|\/)(?:[A-Za-z0-9_-]+-)?([A-Za-z0-9]{10,24})(?:["'?&#\\\/\s<]|$)/gi)) {
-            pushGiphyId(m[1]);
-          }
-          for (const m of payloadText.matchAll(/(https?:(?:\\\/|\/)[^"'\\\s<>]*giphy\.com[^"'\\\s<>]*\.(?:gif|webp)(?:\?[^"'\\\s<>]*)?)/gi)) {
-            const decoded = decodeCandidateUrl(m[1]).replace(/[,;)\]]+$/, '');
-            if (/^https?:\/\//i.test(decoded)) found.push(decoded);
-          }
+        const configuredQuerySites = chosenSourceId && chosenSourceId !== 'all'
+          ? allQuerySites.filter(s => s.id === chosenSourceId)
+          : allQuerySites;
 
-          return found;
+        const targetSpecs = [];
+        const addTargetSpec = (siteObj, rawTpl) => {
+          if (!rawTpl) return;
+          const tplStr = String(rawTpl).trim();
+          const hasQueryPlaceholder = /\{query\}/i.test(tplStr);
+          const replaced = hasQueryPlaceholder
+            ? tplStr.replace(/\{query\}/gi, encodedQuery)
+            : (tplStr.includes('?') ? `${tplStr}&q=${encodedQuery}` : `${tplStr.replace(/\/+$/, '')}/${encodedQuery}`);
+
+          // Also build a slug/plus variant if needed for sites like /explore/ or query-string search
+          const altReplaced = hasQueryPlaceholder
+            ? tplStr.replace(/\{query\}/gi, /\/explore\//i.test(tplStr) ? slugQuery : plusQuery)
+            : replaced;
+
+          const urlsForSite = Array.from(new Set([replaced, altReplaced].filter(Boolean)));
+          for (const u of urlsForSite) {
+            if (!targetSpecs.some(item => item.url === u)) {
+              targetSpecs.push({
+                siteId: siteObj?.id || 'custom',
+                siteName: siteObj?.name || 'Custom GIF Source',
+                template: tplStr,
+                url: u
+              });
+            }
+          }
         };
 
-        const webSearchUrls = chosenSources.map(src => {
-          const tpl = String(src.urlTemplate || 'https://giphy.com/search/{query}').trim();
-          return /\{query\}/i.test(tpl) ? tpl.replace(/\{query\}/gi, encodedQ) : `https://giphy.com/search/${encodedQ}`;
+        for (const site of configuredQuerySites) {
+          addTargetSpec(site, site.urlTemplate);
+        }
+
+        if (!targetSpecs.length) {
+          if (chosenSourceId === 'all') {
+            addTargetSpec(
+              { id: 'giphy-default', name: 'Giphy', urlTemplate: 'https://giphy.com/search/{query}' },
+              'https://giphy.com/search/{query}'
+            );
+          } else {
+            addLog({
+              level: 'error',
+              source: 'GIF_BUILD',
+              action: `No active template found for selected sourceId="${chosenSourceId}"`,
+              details: `availableSources=${JSON.stringify(allQuerySites)}`
+            });
+            grid.innerHTML = `
+              <div class="col-span-full text-center text-xs text-amber-300 py-3">
+                המקור שנבחר (${escapeHtml(chosenSourceId)}) אינו פעיל או חסר תבנית כתובת תקינה.
+              </div>
+            `;
+            return;
+          }
+        }
+
+        addLog({
+          level: 'info',
+          source: 'GIF_BUILD',
+          action: `Built ${targetSpecs.length} target URL(s) for sourceId="${chosenSourceId}"`,
+          details: targetSpecs.map(t => `[${t.siteName} | tpl="${t.template}"] -> ${t.url}`).join(' || ')
         });
 
-        for (const sourceUrl of webSearchUrls) {
-          if (gifUrls.length >= 8) break;
-
-          const gateways = [
-            {
-              url: `https://r.jina.ai/${sourceUrl}`,
-              parse: (txt) => extractGiphyLinksFromPayload(txt)
-            },
-            {
-              url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(sourceUrl)}`,
-              parse: (txt) => extractGiphyLinksFromPayload(txt)
-            },
-            {
-              url: `https://corsproxy.io/?${encodeURIComponent(sourceUrl)}`,
-              parse: (txt) => extractGiphyLinksFromPayload(txt)
-            },
-            {
-              url: `https://api.allorigins.win/get?url=${encodeURIComponent(sourceUrl)}`,
-              parse: (txt) => {
-                try {
-                  const obj = JSON.parse(txt);
-                  return extractGiphyLinksFromPayload(String(obj?.contents || ''));
-                } catch (_) {
-                  return extractGiphyLinksFromPayload(txt);
+        const buildGatewaysForSpec = (spec) => {
+          const tUrl = spec.url;
+          const workerQueryUrl = `${workerBase}/giphy-search?q=${encodedQuery}&slug=${slugQuery}&sourceId=${encodeURIComponent(spec.siteId)}&url=${encodeURIComponent(tUrl)}`;
+          const isExplicitNonGiphySite = spec.siteId !== 'giphy-default' && !/giphy\.com/i.test(tUrl);
+          return isExplicitNonGiphySite
+            ? [
+                {
+                  name: 'cf_worker_proxy',
+                  url: workerQueryUrl,
+                  label: `[${spec.siteName}] CF /giphy-search -> ${tUrl}`
+                },
+                {
+                  name: 'codetabs',
+                  url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(tUrl)}`,
+                  label: `[${spec.siteName}] codetabs -> ${tUrl}`
+                },
+                {
+                  name: 'allorigins_raw',
+                  url: `https://api.allorigins.win/raw?url=${encodeURIComponent(tUrl)}`,
+                  label: `[${spec.siteName}] allorigins_raw -> ${tUrl}`
                 }
-              }
-            }
-          ];
+              ]
+            : [
+                {
+                  name: 'cf_worker_proxy',
+                  url: `${workerBase}/giphy-search?q=${encodedQuery}&slug=${slugQuery}`,
+                  label: `[${spec.siteName}] CF /giphy-search?slug=${slugQuery}`
+                },
+                {
+                  name: 'codetabs',
+                  url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(tUrl)}`,
+                  label: `[${spec.siteName}] codetabs -> ${tUrl}`
+                },
+                {
+                  name: 'allorigins_raw',
+                  url: `https://api.allorigins.win/raw?url=${encodeURIComponent(tUrl)}`,
+                  label: `[${spec.siteName}] allorigins_raw -> ${tUrl}`
+                }
+              ];
+        };
 
-          await Promise.allSettled(gateways.map(async (gw) => {
-            try {
-              const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-              const timeoutId = controller ? setTimeout(() => controller.abort(), 3200) : null;
-              const res = await fetch(gw.url, controller ? { signal: controller.signal } : undefined);
-              if (timeoutId) clearTimeout(timeoutId);
-              const text = await res.text();
-              if (!res.ok || !text || text.length < 80) return;
-              const extracted = gw.parse(text);
-              if (extracted && extracted.length) {
-                gifUrls.push(...extracted);
-              }
-            } catch (_) {}
-          }));
+        const fetchGateway = async (gw, spec) => {
+          const gwStart = performance.now();
+          const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timeoutId = controller ? setTimeout(() => controller.abort(), 9500) : null;
+          try {
+            const res = await fetch(gw.url, controller ? { signal: controller.signal } : undefined);
+            if (timeoutId) clearTimeout(timeoutId);
+            const gwMs = Math.round(performance.now() - gwStart);
+            const rawText = await res.text();
+            let payloadText = rawText;
+            let wrapperStatus = null;
+            if (gw.name === 'allorigins_get') {
+              try {
+                const wrapped = JSON.parse(rawText);
+                wrapperStatus = wrapped?.status?.http_code ?? null;
+                if (wrapped && typeof wrapped.contents === 'string') {
+                  payloadText = wrapped.contents;
+                }
+              } catch (_) {}
+            }
+
+            const titleMatch = payloadText.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+            const pageTitle = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim().slice(0, 90) : '';
+            const snippet = payloadText.replace(/\s+/g, ' ').trim().slice(0, 160);
+            const beforeCount = gifUrls.length;
+
+            if (res.ok && payloadText && payloadText.length > 20) {
+              extractGifLinksFromPayload(payloadText, spec.url);
+            }
+
+            const extractedNow = gifUrls.length - beforeCount;
+            addLog({
+              level: extractedNow > 0 ? 'success' : 'error',
+              source: `GIF_GW:${gw.name}`,
+              action: gw.label || `GET ${spec.url}`,
+              status: wrapperStatus || res.status,
+              durationMs: gwMs,
+              details: `sourceId=${spec.siteId} | tpl="${spec.template}" | len=${payloadText.length} | extracted=${extractedNow} | title="${pageTitle || 'none'}" | sample="${snippet}"`
+            });
+
+            if (extractedNow >= 1) return true;
+          } catch (gwErr) {
+            if (timeoutId) clearTimeout(timeoutId);
+            const gwMs = Math.round(performance.now() - gwStart);
+            addLog({
+              level: 'error',
+              source: `GIF_GW:${gw.name}`,
+              action: gw.label || `GET ${spec.url}`,
+              durationMs: gwMs,
+              details: `sourceId=${spec.siteId} | tpl="${spec.template}" | exception=${gwErr?.name || 'Error'}: ${gwErr?.message || 'Failed'}`
+            });
+          }
+          throw new Error('empty');
+        };
+
+        for (const spec of targetSpecs) {
+          const siteGateways = buildGatewaysForSpec(spec);
+          try {
+            await Promise.any(siteGateways.map(gw => fetchGateway(gw, spec)));
+          } catch (_) {}
+          if (chosenSourceId !== 'all' && gifUrls.length >= 8) break;
         }
 
         const limitedGifs = Array.from(new Set(gifUrls)).slice(0, 8);
@@ -2454,14 +2738,14 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         addLog({
           level: limitedGifs.length ? 'success' : 'error',
           source: 'GIF_SEARCH',
-          action: `Giphy "${effectiveQuery}" -> ${limitedGifs.length} result(s)`,
-          details: limitedGifs.join(' , ')
+          action: `Summary sourceId="${chosenSourceId}" query="${effectiveQuery}" -> ${limitedGifs.length} result(s)`,
+          details: limitedGifs.length ? limitedGifs.join(' , ') : `No media extracted from ${targetSpecs.map(s => s.url).join(' , ')}`
         });
 
         if (!limitedGifs.length) {
           grid.innerHTML = `
             <div class="col-span-full text-center text-xs text-zinc-400 py-3">
-              לא נמצאו תוצאות ב-Giphy עבור "${escapeHtml(effectiveQuery)}".
+              לא נמצאו תוצאות עבור "${escapeHtml(effectiveQuery)}" במקור שנבחר (${escapeHtml(chosenSourceId)}).
             </div>
           `;
           return;
@@ -2469,6 +2753,12 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
         renderMaskedGifResultsGrid(grid, limitedGifs, true);
       } catch (err) {
+        addLog({
+          level: 'error',
+          source: 'GIF_SEARCH',
+          action: `Fatal search error for query="${rawQuery || 'avatar'}"`,
+          details: err?.message || 'Unknown error'
+        });
         grid.innerHTML = `
           <div class="col-span-full text-center text-xs text-rose-400 py-3">
             שגיאה בחיפוש גיפים: ${escapeHtml(err.message)}
@@ -2933,6 +3223,79 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       });
 
       renderLinkedList();
+    }
+
+    function openUserEntityCreatedModal(entityId) {
+      const entity = state.userEntities.find(u => u.id === entityId);
+      if (!entity) return;
+
+      const createdMs = Number(entity.createdAt) || Date.now();
+      const createdDate = new Date(createdMs);
+      const formattedDate = createdDate.toLocaleString('he-IL', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+
+      const formatLiveElapsed = () => {
+        const diffSec = Math.max(0, Math.floor((Date.now() - createdMs) / 1000));
+        const days = Math.floor(diffSec / 86400);
+        const hours = Math.floor((diffSec % 86400) / 3600);
+        const minutes = Math.floor((diffSec % 3600) / 60);
+        const seconds = diffSec % 60;
+
+        const parts = [];
+        if (days > 0) parts.push(`${days} ${days === 1 ? 'יום' : 'ימים'}`);
+        if (hours > 0) parts.push(`${hours} ${hours === 1 ? 'שעה' : 'שעות'}`);
+        if (minutes > 0) parts.push(`${minutes} ${minutes === 1 ? 'דקה' : 'דקות'}`);
+        if (seconds > 0 || parts.length === 0) {
+          parts.push(`${seconds} ${seconds === 1 ? 'שנייה' : 'שניות'}`);
+        }
+        return parts.join(', ');
+      };
+
+      openModal({
+        title: `מועד יצירה — ${entity.name}`,
+        bodyHtml: `
+          <div class="space-y-3 text-xs text-zinc-300">
+            <div class="bg-black/45 border border-white/10 rounded-2xl p-4 space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-zinc-400">תאריך ושעה:</span>
+                <span class="font-mono text-white" dir="ltr">${escapeHtml(formattedDate)}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-zinc-400">זמן שחלף:</span>
+                <span id="user-entity-live-elapsed" class="text-sky-300 font-medium font-mono">${escapeHtml(formatLiveElapsed())}</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-zinc-400">מזהה ישות (ID):</span>
+                <span class="font-mono text-zinc-200" dir="ltr">${escapeHtml(entity.id)}</span>
+              </div>
+            </div>
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="openUserActionsModal('${escapeAttr(entity.id)}')" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">חזרה</button>
+          <button type="button" onclick="closeModal()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">סגור</button>
+        `
+      });
+
+      if (pairElapsedIntervalId) {
+        clearInterval(pairElapsedIntervalId);
+      }
+      pairElapsedIntervalId = setInterval(() => {
+        const el = document.getElementById('user-entity-live-elapsed');
+        if (!el) {
+          clearInterval(pairElapsedIntervalId);
+          pairElapsedIntervalId = null;
+          return;
+        }
+        el.textContent = formatLiveElapsed();
+      }, 1000);
     }
 
     function deleteUserEntity(entityId) {
@@ -4232,100 +4595,6 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
      * 5. GITHUB REST API & CLOUDFLARE WORKER HELPERS
      * ============================================================================
      */
-    async function ghFetch(path, options = {}, customPat = null) {
-      const token = customPat || state.pat;
-      const url = path.startsWith('http') ? path : `https://api.github.com${path}`;
-      const start = performance.now();
-
-      const headers = {
-        'Accept': 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        ...(options.headers || {})
-      };
-      if (token) headers['Authorization'] = `Bearer ${token}`;
-
-      const res = await fetch(url, { cache: 'no-store', ...options, headers });
-      const durationMs = Math.round(performance.now() - start);
-      const remaining = res.headers.get('x-ratelimit-remaining');
-      if (remaining !== null) state.rateLimitRemaining = remaining;
-
-      let data = null;
-      const text = await res.text();
-      try {
-        data = text ? JSON.parse(text) : null;
-      } catch (_) {
-        data = text;
-      }
-
-      addLog({
-        level: res.ok ? 'info' : 'error',
-        source: 'GITHUB_API',
-        action: `${options.method || 'GET'} ${path}`,
-        status: res.status,
-        durationMs,
-        details: res.ok ? '' : (data?.message || text.slice(0, 180))
-      });
-
-      if (!res.ok) {
-        const err = new Error(data?.message || `GitHub HTTP ${res.status}`);
-        err.status = res.status;
-        err.data = data;
-        throw err;
-      }
-      return data;
-    }
-
-    async function pushFileToRepo(owner, repo, path, content, message, sha = null) {
-      const body = {
-        message,
-        content: utf8ToBase64(content),
-        branch: 'main'
-      };
-      if (sha) body.sha = sha;
-      return await ghFetch(`/repos/${owner}/${repo}/contents/${path}`, {
-        method: 'PUT',
-        body: JSON.stringify(body)
-      });
-    }
-
-    async function workerFetch(endpoint, options = {}) {
-      const base = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
-      const url = `${base}${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`;
-      const start = performance.now();
-
-      const res = await fetch(url, {
-        ...options,
-        headers: {
-          'Content-Type': 'application/json',
-          ...(options.headers || {})
-        }
-      });
-
-      const durationMs = Math.round(performance.now() - start);
-      const cfRay = res.headers.get('cf-ray') || null;
-      const text = await res.text();
-      let data = null;
-      try {
-        data = text ? JSON.parse(text) : null;
-      } catch (_) {
-        data = text;
-      }
-
-      addLog({
-        level: res.ok ? 'info' : 'error',
-        source: 'CF_WORKER',
-        action: `${options.method || 'GET'} ${endpoint}`,
-        status: res.status,
-        durationMs,
-        cfRay: cfRay || data?.cfRay || null,
-        details: res.ok ? '' : (data?.error || data?.message || text.slice(0, 180))
-      });
-
-      if (!res.ok) {
-        throw new Error(data?.error || data?.message || `Worker HTTP ${res.status}`);
-      }
-      return data;
-    }
 
     /**
      * ============================================================================
@@ -4595,6 +4864,26 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         listEl.scrollTop = prevScrollTop;
       };
 
+      openModal({
+        title: `חברויות ובקשות — ${entity.name}`,
+        bodyHtml: `
+          <div class="space-y-3.5">
+            <div class="flex items-center gap-3 p-3 rounded-2xl bg-white/[0.04] border border-white/10">
+              ${headerAvatarHtml}
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-white truncate">${escapeHtml(entity.name)}</div>
+                <div id="ios27-friends-selected-count" class="text-xs text-sky-300 mt-0.5"></div>
+              </div>
+            </div>
+            <div id="ios27-friends-users-list" class="space-y-2 max-h-[50dvh] overflow-y-auto pr-0.5"></div>
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="openUserActionsModal('${escapeAttr(entity.id)}')" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">חזרה</button>
+          <button type="button" onclick="closeModal()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">סגור</button>
+        `
+      });
+
       const friendListEl = document.getElementById('ios27-friends-users-list');
       if (friendListEl) {
         friendListEl.onclick = (e) => {
@@ -4627,94 +4916,53 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         };
       }
 
-      openModal({
-        title: `חברויות ובקשות — ${entity.name}`,
-        bodyHtml: `
-          <div class="space-y-3">
-            <div class="flex items-center justify-center pt-1">
-              ${headerAvatarHtml}
-            </div>
-            <div class="flex items-center justify-between text-xs text-zinc-400 px-1">
-              <span>לחץ לאישור בקשה, שליחת בקשה או הסרת חברות</span>
-              <span id="ios27-friends-selected-count" class="text-[11px] font-medium text-sky-300"></span>
-            </div>
-            <div id="ios27-friends-users-list" class="space-y-2 max-h-[48dvh] overflow-y-auto pr-0.5"></div>
-          </div>
-        `,
-        footerHtml: `
-          <button type="button" onclick="closeModal()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">סגור</button>
-        `
-      });
-
-      const modalFriendListEl = document.getElementById('ios27-friends-users-list');
-      if (modalFriendListEl) {
-        modalFriendListEl.onclick = (e) => {
-          const row = e.target.closest('.ios27-friend-pick-row');
-          if (!row) return;
-          e.preventDefault();
-          e.stopPropagation();
-
-          const clickedId = row.getAttribute('data-user-id') || '';
-          if (!clickedId || clickedId === entityId) return;
-
-          const latestEntity = state.userEntities.find(u => u.id === entityId);
-          if (!latestEntity) return;
-
-          const isFriend = (latestEntity.friends || []).includes(clickedId);
-          const isIncoming = (latestEntity.incomingRequests || []).includes(clickedId) && !isFriend;
-          const isOutgoing = (latestEntity.outgoingRequests || []).includes(clickedId) && !isFriend;
-
-          if (isIncoming) {
-            applyLiveFriendshipChange(clickedId, 'approve');
-          } else if (isFriend) {
-            applyLiveFriendshipChange(clickedId, 'remove_friend');
-          } else if (isOutgoing) {
-            applyLiveFriendshipChange(clickedId, 'cancel_outgoing');
-          } else {
-            applyLiveFriendshipChange(clickedId, 'send_request');
-          }
-
-          renderFriendRows();
-        };
-      }
-
       renderFriendRows();
     }
 
-    function openUserEntityCreatedModal(entityId) {
-      const entity = state.userEntities.find(u => u.id === entityId);
-      if (!entity) return;
-      const formattedDate = new Date(entity.createdAt || Date.now()).toLocaleString('he-IL');
-      openModal({
-        title: `פרטי ישות — ${entity.name}`,
-        bodyHtml: `
-          <div class="space-y-2 text-xs text-zinc-300">
-            <div><span class="text-zinc-400">מזהה ייחודי:</span> <span class="font-mono text-sky-300" dir="ltr">${escapeHtml(entity.id)}</span></div>
-            <div><span class="text-zinc-400">מועד יצירה:</span> <span class="font-mono text-white" dir="ltr">${escapeHtml(formattedDate)}</span></div>
-          </div>
-        `,
-        footerHtml: `
-          <button type="button" onclick="closeModal()" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">סגור</button>
-        `
-      });
-    }
-
-    function triggerRandom18PlusGifSearch() {
-      const rangeSources = (Array.isArray(state.config.gifSearchSources) ? state.config.gifSearchSources : [])
-        .filter(s => s && s.enabled !== false && /\{num\}|\{id\}/i.test(String(s.urlTemplate || '')));
+    async function triggerRandom18PlusGifSearch() {
       const grid = document.getElementById('user-gif-results-grid');
       if (!grid) return;
 
-      if (!rangeSources.length) {
-        showToast('לא הוגדר מקור טווח מספרים בניהול מקורות', 'info');
-        openGifSearchSourcesModal();
-        return;
-      }
+      const input = document.getElementById('user-gif-search-input');
+      const searchTerm = (input?.value || '').trim() || 'hot';
+      const workerBase = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
 
-      const chosen = rangeSources[Math.floor(Math.random() * rangeSources.length)];
-      const urls = generateRandomRangeGifUrls(chosen, 8);
+      grid.classList.remove('hidden');
+      grid.innerHTML = Array.from({ length: 8 }, () => `
+        <div class="aspect-square rounded-2xl skeleton-shimmer border border-white/10"></div>
+      `).join('');
+
+      try {
+        const res = await fetch(`${workerBase}/sex-gifs?q=${encodeURIComponent(searchTerm)}&limit=12`, {
+          cache: 'no-store'
+        });
+        if (res.ok) {
+          const data = await res.json().catch(() => null);
+          const apiItems = Array.isArray(data?.items) ? data.items : [];
+          const apiUrls = apiItems
+            .map(item => (typeof item === 'string' ? item : item?.url))
+            .filter(u => typeof u === 'string' && /^https?:\/\//i.test(u.trim()));
+          if (apiUrls.length) {
+            renderMaskedGifResultsGrid(grid, apiUrls.slice(0, 8), false);
+            return;
+          }
+        }
+      } catch (_) {}
+
+      const configuredRangeSrc = (Array.isArray(state.config.gifSearchSources) ? state.config.gifSearchSources : [])
+        .find(s => s && /\{num\}|\{id\}/i.test(String(s.urlTemplate || '')));
+
+      const rangeConfig = configuredRangeSrc || {
+        urlTemplate: 'https://cdn.example.com/gifs/{num}.gif',
+        minNum: 10000,
+        maxNum: 40000
+      };
+
+      const urls = generateRandomRangeGifUrls(rangeConfig, 8);
       if (urls.length) {
         renderMaskedGifResultsGrid(grid, urls, false);
+      } else {
+        grid.innerHTML = `<div class="col-span-full text-center text-xs text-zinc-400 py-3">לא נמצאו תוצאות.</div>`;
       }
     }
 
@@ -5885,6 +6133,232 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       };
     }
 
+    function openEditRepoLinkModal(targetKey, displayLabel = '') {
+      const existingLink = state.config.repoLinks?.[targetKey] || '';
+      openModal({
+        title: `קישור Canvas — ${displayLabel || targetKey}`,
+        bodyHtml: `
+          <div class="space-y-3">
+            <p class="text-xs text-zinc-400">הזן או הדבק את קישור ה-Canvas של האפליקציה (השאר ריק להסרה ואיפוס השלבים).</p>
+            <input
+              id="repo-link-modal-input"
+              type="url"
+              dir="ltr"
+              value="${escapeAttr(existingLink)}"
+              placeholder="https://gemini.google.com/..."
+              class="glass-input w-full rounded-2xl px-4 py-2.5 text-xs font-mono"
+            />
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+          <button type="button" id="save-repo-link-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור לינק</button>
+        `
+      });
+
+      setTimeout(() => {
+        const inp = document.getElementById('repo-link-modal-input');
+        if (inp) { inp.focus(); inp.select(); }
+      }, 80);
+
+      document.getElementById('save-repo-link-btn').onclick = () => {
+        const val = (document.getElementById('repo-link-modal-input')?.value || '').trim();
+        if (val && !/^https?:\/\/\S+$/i.test(val)) {
+          showToast('יש להזין כתובת תקינה המתחילה ב-http:// או https://', 'error');
+          return;
+        }
+        if (!state.config.repoLinks) state.config.repoLinks = {};
+        if (!state.config.repoWorkflowSteps) state.config.repoWorkflowSteps = {};
+        if (val) {
+          state.config.repoLinks[targetKey] = val;
+          delete state.config.repoWorkflowSteps[targetKey];
+        } else {
+          delete state.config.repoLinks[targetKey];
+          state.config.repoWorkflowSteps[targetKey] = 1;
+        }
+        renderRepositoriesList(false);
+        queueStudioConfigSave(true);
+        closeModal();
+      };
+    }
+
+    async function handleUnifiedCanvasWorkflow(targetKey, feRepoName, triggerBtn = null) {
+      if (!targetKey) return;
+      if (!state.config.repoLinks) state.config.repoLinks = {};
+      if (!state.config.repoWorkflowSteps) state.config.repoWorkflowSteps = {};
+
+      const savedLink = (state.config.repoLinks[targetKey] || '').trim();
+      if (savedLink) {
+        window.open(savedLink, '_blank', 'noopener,noreferrer');
+        return;
+      }
+
+      const currentStep = Number(state.config.repoWorkflowSteps[targetKey]) || 1;
+      const slug = getBaseSlug(feRepoName || targetKey);
+      const liveAppName = (
+        (state.config.repoAliases?.[targetKey] || '').trim() ||
+        (slug ? (state.config.repoAliases?.[slug] || '').trim() : '') ||
+        (feRepoName ? (state.config.repoAliases?.[feRepoName] || '').trim() : '') ||
+        targetKey
+      );
+
+      if (currentStep === 1) {
+        if (triggerBtn) triggerBtn.disabled = true;
+        try {
+          const promptText = `העתק את הקוד במדויק לcanvas בלי עיצובים ובלי תגיות\n\n<html>\n<body>\n${liveAppName}\n</body>\n</html>`;
+          await copyToClipboardSafe(promptText);
+          window.open('https://gemini.google.com/app', '_blank', 'noopener,noreferrer');
+          state.config.repoWorkflowSteps[targetKey] = 2;
+          renderRepositoriesList(false);
+          queueStudioConfigSave(false);
+          showToast(`שלב 1/3 הושלם: הסניפט הועתק ונפתח צ'אט עבור ${liveAppName}`, 'success');
+        } catch (err) {
+          showToast(`שגיאה בשלב 1: ${err.message}`, 'error');
+        } finally {
+          if (triggerBtn) triggerBtn.disabled = false;
+        }
+        return;
+      }
+
+      if (currentStep === 2) {
+        if (!state.user || !feRepoName) {
+          showToast('לא נמצא מאגר Frontend ציבורי להעתקה', 'error');
+          return;
+        }
+        if (triggerBtn) triggerBtn.disabled = true;
+        try {
+          const owner = state.user.login;
+          const fileData = await ghFetch(`/repos/${owner}/${feRepoName}/contents/index.html`);
+          const htmlCode = fileData?.content ? base64ToUtf8(fileData.content) : '';
+          if (!htmlCode) throw new Error('קובץ index.html ריק');
+          await copyToClipboardSafe(htmlCode);
+          state.config.repoWorkflowSteps[targetKey] = 3;
+          renderRepositoriesList(false);
+          queueStudioConfigSave(false);
+          showToast(`שלב 2/3 הושלם: תוכן index.html הועתק ללוח`, 'success');
+        } catch (err) {
+          showToast(`שגיאה בשליפת index.html: ${err.message}`, 'error');
+        } finally {
+          if (triggerBtn) triggerBtn.disabled = false;
+        }
+        return;
+      }
+
+      openModal({
+        title: `שלב 3/3 — הדבק קישור Canvas (${liveAppName})`,
+        bodyHtml: `
+          <div class="space-y-3">
+            <p class="text-xs text-zinc-400">הדבק כאן את הקישור לצ'אט / Canvas שיצרת ב-Gemini כדי לשמור אותו לאפליקציה:</p>
+            <input
+              id="workflow-step3-link-input"
+              type="url"
+              dir="ltr"
+              placeholder="https://gemini.google.com/..."
+              class="glass-input w-full rounded-2xl px-4 py-2.5 text-xs font-mono"
+            />
+          </div>
+        `,
+        footerHtml: `
+          <button type="button" id="workflow-reset-steps-btn" class="glass-btn px-3.5 py-2 rounded-full text-xs text-zinc-400 hover:text-white cursor-pointer">אפס לשלב 1</button>
+          <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
+          <button type="button" id="workflow-save-step3-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור קישור</button>
+        `
+      });
+
+      setTimeout(() => document.getElementById('workflow-step3-link-input')?.focus(), 80);
+
+      document.getElementById('workflow-reset-steps-btn').onclick = () => {
+        state.config.repoWorkflowSteps[targetKey] = 1;
+        renderRepositoriesList(false);
+        queueStudioConfigSave(false);
+        closeModal();
+        showToast('התהליך אופס לשלב 1', 'info');
+      };
+
+      document.getElementById('workflow-save-step3-btn').onclick = () => {
+        const val = (document.getElementById('workflow-step3-link-input')?.value || '').trim();
+        if (!/^https?:\/\/\S+$/i.test(val)) {
+          showToast('יש להזין כתובת תקינה המתחילה ב-http:// או https://', 'error');
+          return;
+        }
+        state.config.repoLinks[targetKey] = val;
+        delete state.config.repoWorkflowSteps[targetKey];
+        renderRepositoriesList(false);
+        queueStudioConfigSave(true);
+        closeModal();
+        showToast('התהליך הושלם! קישור ה-Canvas נשמר בהצלחה', 'success');
+      };
+    }
+
+    function renderUnifiedWorkflowControl(targetKey, feRepoName, displayLabel) {
+      const savedLink = (state.config.repoLinks?.[targetKey] || '').trim();
+      if (savedLink) {
+        return `
+          <div class="inline-flex items-center gap-1">
+            <a
+              href="${escapeAttr(savedLink)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="פתח קישור Canvas המשויך"
+              class="glass-btn px-3 py-1.5 rounded-full text-xs text-sky-300 hover:text-white border-sky-400/35 flex items-center gap-1"
+            >
+              <span>Canvas</span>
+              <span>↗</span>
+            </a>
+            <button
+              type="button"
+              onclick="openEditRepoLinkModal('${escapeAttr(targetKey)}', '${escapeAttr(displayLabel)}')"
+              title="ערוך או אפס קישור Canvas"
+              class="glass-btn w-7 h-7 min-h-0 rounded-full flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
+            >
+              <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              </svg>
+            </button>
+          </div>
+        `;
+      }
+
+      const step = Number(state.config.repoWorkflowSteps?.[targetKey]) || 1;
+      if (step === 2) {
+        return `
+          <button
+            type="button"
+            onclick="handleUnifiedCanvasWorkflow('${escapeAttr(targetKey)}', '${escapeAttr(feRepoName)}', this)"
+            title="שלב 2/3: העתק את תוכן index.html ללוח"
+            class="glass-btn px-3 py-1.5 rounded-full text-xs text-amber-300 hover:text-white border-amber-400/40 flex items-center gap-1.5 cursor-pointer"
+          >
+            <span class="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-amber-400/20 text-amber-200">2/3</span>
+            <span>העתק HTML</span>
+          </button>
+        `;
+      }
+      if (step === 3) {
+        return `
+          <button
+            type="button"
+            onclick="handleUnifiedCanvasWorkflow('${escapeAttr(targetKey)}', '${escapeAttr(feRepoName)}', this)"
+            title="שלב 3/3: הדבק ושמור את קישור ה-Canvas"
+            class="glass-btn px-3 py-1.5 rounded-full text-xs text-emerald-300 hover:text-white border-emerald-400/40 flex items-center gap-1.5 cursor-pointer"
+          >
+            <span class="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-400/20 text-emerald-200">3/3</span>
+            <span>הדבק לינק</span>
+          </button>
+        `;
+      }
+      return `
+        <button
+          type="button"
+          onclick="handleUnifiedCanvasWorkflow('${escapeAttr(targetKey)}', '${escapeAttr(feRepoName)}', this)"
+          title="שלב 1/3: העתק סניפט ופתח צ'אט Gemini חדש"
+          class="glass-btn px-3 py-1.5 rounded-full text-xs text-indigo-300 hover:text-white border-indigo-400/35 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span class="font-mono text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-400/20 text-indigo-200">1/3</span>
+          <span>Gemini</span>
+        </button>
+      `;
+    }
+
     async function openCodeEditorModal(repoName, filePath = 'index.html') {
       if (!state.user) return;
       const owner = state.user.login;
@@ -5912,12 +6386,46 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         const fileData = await ghFetch(`/repos/${owner}/${repoName}/contents/${filePath}`);
         const decoded = fileData?.content ? base64ToUtf8(fileData.content) : '';
         const fileSha = fileData?.sha || null;
+        const isHtmlFile = /\.html?$/i.test(filePath);
 
         document.getElementById('modal-body').innerHTML = `
           <div class="space-y-3">
-            <div class="flex items-center justify-between gap-2 text-xs text-zinc-400">
+            <div class="flex items-center justify-between gap-2 text-xs text-zinc-400 flex-wrap">
               <span class="font-mono text-sky-300 truncate" dir="ltr">${escapeHtml(owner)}/${escapeHtml(repoName)}/${escapeHtml(filePath)}</span>
-              <div class="flex items-center gap-2 shrink-0">
+              <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap">
+                <button
+                  type="button"
+                  id="copy-code-editor-btn"
+                  title="העתק את כל תוכן הקובץ ללוח"
+                  class="glass-btn px-3 py-1 min-h-0 rounded-full text-[11px] font-medium text-sky-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="9" y="9" width="11" height="11" rx="2.5" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+                  </svg>
+                  <span>Copy</span>
+                </button>
+                ${isHtmlFile ? `
+                <button
+                  type="button"
+                  id="download-code-html-btn"
+                  title="הורד קובץ כ-HTML"
+                  class="glass-btn px-3 py-1 min-h-0 rounded-full text-[11px] font-medium text-emerald-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  <span>הורד HTML</span>
+                </button>
+                ` : ''}
+                <button
+                  type="button"
+                  id="clear-code-editor-btn"
+                  title="ניקוי כל תוכן החלון"
+                  class="glass-btn px-3 py-1 min-h-0 rounded-full text-[11px] font-medium text-rose-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Clear</span>
+                </button>
                 <button
                   type="button"
                   id="scroll-code-top-btn"
@@ -5942,6 +6450,38 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           <button type="button" onclick="closeModal()" class="glass-btn px-4 py-2 rounded-full text-xs text-zinc-300 cursor-pointer">ביטול</button>
           <button type="button" id="save-repo-code-btn" class="liquid-btn-primary px-5 py-2 rounded-full font-semibold text-xs cursor-pointer">שמור ודחוף ל-GitHub</button>
         `;
+
+        document.getElementById('copy-code-editor-btn').onclick = async () => {
+          const codeContent = document.getElementById('repo-code-editor-textarea')?.value ?? '';
+          await copyToClipboardSafe(codeContent);
+          showToast(`תוכן ${filePath} הועתק ללוח`, 'success');
+        };
+
+        const downloadHtmlBtn = document.getElementById('download-code-html-btn');
+        if (downloadHtmlBtn) {
+          downloadHtmlBtn.onclick = () => {
+            const codeContent = document.getElementById('repo-code-editor-textarea')?.value ?? '';
+            const blob = new Blob([codeContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const baseFileName = filePath.split('/').pop() || 'index.html';
+            a.href = url;
+            a.download = /\.html?$/i.test(baseFileName) ? `${repoName}-${baseFileName}` : `${repoName}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast(`הקובץ ${a.download} הורד בהצלחה`, 'success');
+          };
+        }
+
+        document.getElementById('clear-code-editor-btn').onclick = () => {
+          const ta = document.getElementById('repo-code-editor-textarea');
+          if (!ta) return;
+          ta.value = '';
+          ta.focus();
+          ta.setSelectionRange(0, 0);
+        };
 
         document.getElementById('scroll-code-top-btn').onclick = () => {
           const ta = document.getElementById('repo-code-editor-textarea');
@@ -5979,6 +6519,30 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
             לא ניתן לטעון את ${escapeHtml(filePath)}: ${escapeHtml(err.message)}
           </div>
         `;
+      }
+    }
+
+    async function copyIndexHtmlAndOpenGemini(repoName, triggerBtn = null) {
+      if (!repoName) return;
+      const geminiUrl = 'https://gemini.google.com/app';
+
+      if (triggerBtn) triggerBtn.disabled = true;
+      try {
+        const slug = getBaseSlug(repoName);
+        const liveAppName = (
+          (state.config?.repoAliases?.[repoName] || '').trim() ||
+          (slug ? (state.config?.repoAliases?.[slug] || '').trim() : '') ||
+          repoName
+        );
+        const promptText = `העתק את הקוד במדויק לcanvas בלי עיצובים ובלי תגיות\n\n<html>\n<body>\n${liveAppName}\n</body>\n</html>`;
+
+        await copyToClipboardSafe(promptText);
+        window.open(geminiUrl, '_blank', 'noopener,noreferrer');
+        showToast(`הועתק ללוח ונפתח ב-Gemini: ${liveAppName}`, 'success');
+      } catch (err) {
+        showToast(`שגיאה בהעתקה או פתיחת Gemini: ${err.message}`, 'error');
+      } finally {
+        if (triggerBtn) triggerBtn.disabled = false;
       }
     }
 
@@ -6126,6 +6690,8 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
                   </svg>
                   <span>${escapeHtml(targetCodeFile)}</span>
                 </button>
+
+                ${!isInsidePair && !isBackend ? renderUnifiedWorkflowControl(repo.name, repo.name, alias || repo.name) : ''}
 
                 ${!isInsidePair ? `
                   <button
@@ -6279,27 +6845,16 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
                   <button
                     type="button"
-                    onclick="refreshPairDeployStatus('${escapeAttr(slug)}', this)"
-                    title="רענן סטטוס פריסה (Live / Deploying / Offline)"
-                    aria-label="רענן סטטוס פריסה"
-                    class="glass-btn w-8 h-8 min-h-0 rounded-full flex items-center justify-center text-sky-300 hover:text-white cursor-pointer"
+                    onclick="openAssignUserToPairModal('${escapeAttr(slug)}')"
+                    title="שיוך משתמשים לזוג"
+                    class="glass-btn w-8 h-8 min-h-0 rounded-full flex items-center justify-center ${linkedUsers.length ? 'text-emerald-300 border-emerald-400/40' : 'text-zinc-200'} hover:text-white cursor-pointer"
                   >
-                    <svg class="w-3.5 h-3.5 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                     </svg>
                   </button>
 
-                  <button
-                    type="button"
-                    onclick="openAssignUserToPairModal('${escapeAttr(slug)}')"
-                    title="שייך משתמשים לזוג"
-                    class="glass-btn px-3 py-1.5 rounded-full text-xs ${linkedUsers.length ? 'text-emerald-300 border-emerald-400/35' : 'text-sky-300'} hover:text-white flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                    <span>${linkedUsers.length ? `${linkedUsers.length} משתמשים` : 'שיוך משתמש'}</span>
-                  </button>
+                  ${renderUnifiedWorkflowControl(slug, frontend ? frontend.name : `${slug}_Frontend`, pairAlias || slug)}
 
                   <button
                     type="button"
@@ -6542,36 +7097,16 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       return String(str ?? '').replace(/'/g, '&#39;').replace(/"/g, '&quot;');
     }
 
-    window.addEventListener('load', () => {
-      initIgloo3DScene();
-      requestAnimationFrame(renderSphereFrame);
-      renderDocsMarkdown();
-      renderPaletteStopsUI();
-      setUsersSphereNeutral();
-      renderUserEntities();
-      renderGifSourceSelector();
-      applyRepoGridCols(state.config.repoGridCols ?? 2, false);
-
-      if (state.pat) {
-        authenticateWithPat(state.pat);
-      } else {
-        setSphereMode('initial');
-      }
-    });
-
-    /**
-     * ============================================================================
-     * 11. SPLINE-CAMERA TWINKLING STARFIELD ENGINE (Three.js + CatmullRom Rig)
-     * ============================================================================
-     */
     function initIgloo3DScene() {
       const canvas = document.getElementById('igloo-webgl-canvas');
-      if (!canvas || typeof THREE === 'undefined') return;
-
+      const isMobile = window.innerWidth <= 640 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
       const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const isMobile = window.innerWidth < 768;
+      let renderer = null;
 
-      let renderer;
+      if (!canvas || !window.THREE) {
+        return;
+      }
+
       try {
         renderer = new THREE.WebGLRenderer({
           canvas,
@@ -6795,6 +7330,23 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
       requestAnimationFrame(animateStars);
     }
+
+    window.addEventListener('load', () => {
+      initIgloo3DScene();
+      requestAnimationFrame(renderSphereFrame);
+      renderDocsMarkdown();
+      renderPaletteStopsUI();
+      setUsersSphereNeutral();
+      renderUserEntities();
+      renderGifSourceSelector();
+      applyRepoGridCols(state.config.repoGridCols ?? 2, false);
+
+      const savedPat = getStoredPat();
+      if (savedPat) {
+        state.pat = savedPat;
+        authenticateWithPat(savedPat);
+      }
+    });
   </script>
 </body>
 </html>

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050507" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AutoGit — סטודיו אוטומציה Full-Stack ללא שרת</title>
+  <title>AutoGit</title>
   <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
   <link id="dynamic-manifest" rel="manifest" href="" />
@@ -1150,34 +1150,6 @@
           <p class="text-xs sm:text-sm text-zinc-400">ניטור סטטוס GitHub Pages חי, עריכת <code class="text-sky-300 font-mono">index.html</code>, כינויים ומחיקה מצומדת</p>
         </div>
         <div class="flex items-center justify-between sm:justify-end gap-2.5">
-          <div class="hidden md:inline-flex glass-toolbar-group" role="group" aria-label="שליטה בפריסת עמודות הכרטיסיות">
-            <button
-              type="button"
-              id="grid-cols-dec-btn"
-              onclick="changeRepoGridCols(-1)"
-              title="פחות כרטיסיות בשורה"
-              aria-label="הקטן מספר עמודות"
-              class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-200 hover:bg-white/12 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-all cursor-pointer"
-            >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" d="M5 12h14" />
-              </svg>
-            </button>
-            <span id="grid-cols-label" class="px-2 text-xs font-mono text-zinc-200 select-none" title="מספר כרטיסיות בשורה">2 בשורה</span>
-            <button
-              type="button"
-              id="grid-cols-inc-btn"
-              onclick="changeRepoGridCols(1)"
-              title="יותר כרטיסיות בשורה"
-              aria-label="הגדל מספר עמודות"
-              class="w-8 h-8 rounded-full flex items-center justify-center text-zinc-200 hover:bg-white/12 hover:text-white disabled:opacity-35 disabled:pointer-events-none transition-all cursor-pointer"
-            >
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" d="M12 5v14m-7-7h14" />
-              </svg>
-            </button>
-          </div>
-
           <button type="button" onclick="loadRepositories(true, this)" class="glass-btn px-4 py-2 rounded-full text-xs font-medium text-white flex items-center gap-2 cursor-pointer">
             <svg class="w-3.5 h-3.5 transition-transform duration-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />

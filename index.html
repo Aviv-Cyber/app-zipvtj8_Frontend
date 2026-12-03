@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#050507" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AutoGit</title>
+  <title>AutoGit — סטודיו אוטומציה Full-Stack ללא שרת</title>
   <link id="dynamic-favicon" rel="icon" type="image/png" href="" />
   <link id="dynamic-apple-icon" rel="apple-touch-icon" href="" />
   <link id="dynamic-manifest" rel="manifest" href="" />
@@ -1186,7 +1186,10 @@
             <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
-        <div id="repo-filter-track" class="liquid-segment-bar grid grid-cols-3 sm:flex items-center gap-0.5 sm:gap-1 w-full sm:w-auto">
+          </button>
+        </div>
+
+        <div id="repo-filter-track" class="liquid-segment-bar grid grid-cols-3 sm:flex items-center gap-0.5 sm:gap-1 w-full sm:w-auto shrink-0">
           <div id="repo-filter-indicator"></div>
           <button type="button" data-filter="all" onclick="setRepoFilter('all')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white text-center truncate cursor-pointer">הכל</button>
           <button type="button" data-filter="paired" onclick="setRepoFilter('paired')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-white text-center truncate cursor-pointer">זוגות App</button>
@@ -1683,7 +1686,7 @@
     const STUDIO_BACKEND_REPO = 'GitHub_Automation_Studio_Backend';
     const STUDIO_CONFIG_CANDIDATE_REPOS = ['app-zipvtj8_Backend', 'GitHub_Automation_Studio_Backend'];
     const STUDIO_CONFIG_PATH = '.studio-config.json';
-    const DEFAULT_WORKER_URL = 'https://spring-poetry-11f4.avivyl1234.workers.dev';
+    const DEFAULT_WORKER_URL = 'https://vayehee.org/k9P2mX7vL4qR8wN3tY';
 
     const DEFAULT_PALETTES = {
       initial: ['#14151a', '#23262f', '#0d0e12', '#2e323d', '#181a20'],
@@ -1749,6 +1752,8 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       repoAvatars: {},
       repoLinks: {},
       repoWorkflowSteps: {},
+      pairDummyToggles: {},
+      pairToggleShas: {},
       pinnedPairs: [],
       selectedGifSourceId: 'all',
       gifSearchSources: [
@@ -5058,7 +5063,8 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
     }
 
     async function workerFetch(endpoint, options = {}) {
-      const base = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+      const configuredUrl = (state.config.workerUrl || '').trim();
+      const base = (!configuredUrl || /\.workers\.dev/i.test(configuredUrl) ? DEFAULT_WORKER_URL : configuredUrl).replace(/\/+$/, '');
       const cleanEndpoint = endpoint.startsWith('/') ? endpoint : '/' + endpoint;
       const url = `${base}${cleanEndpoint}`;
       const start = performance.now();
@@ -5179,6 +5185,95 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       };
     }
 
+    function injectIosCellularResilienceIntoHtml(rawHtml, vaultJson) {
+      let html = String(rawHtml || '').replace(
+        /const\s+SALTED_VAULT\s*=\s*\{[\s\S]*?\};/,
+        () => `const SALTED_VAULT = ${vaultJson};`
+      );
+
+      // Clean up any previously injected shim block (including if placed before <!DOCTYPE html>)
+      html = html.replace(/<script>\s*\/\*\s*AUTOGIT_IOS_CELLULAR_SHIM\s*\*\/[\s\S]*?<\/script>\s*/gi, '');
+
+      const shimMarker = '/* AUTOGIT_IOS_CELLULAR_SHIM */';
+      const shimScript = `<script>
+${shimMarker}
+(function() {
+  if (window.__autogitIosShimInstalled) return;
+  window.__autogitIosShimInstalled = true;
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async function(input, init) {
+    const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
+    const isWorkerCall = /vayehee\\.org|workers\\.dev/i.test(urlStr);
+    if (!isWorkerCall) return origFetch(input, init);
+
+    const method = ((init && init.method) || (typeof input !== 'string' && input && input.method) || 'GET').toUpperCase();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const cleanInit = { ...(init || {}), cache: 'no-store' };
+        const res = await origFetch(urlStr, cleanInit);
+        return res;
+      } catch (err) {
+        if (attempt === 0) {
+          await new Promise(r => setTimeout(r, 350));
+          continue;
+        }
+        if (method === 'GET') {
+          const bustUrl = urlStr + (urlStr.includes('?') ? '&' : '?') + '_ios_t=' + Date.now();
+          return origFetch('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(bustUrl), { cache: 'no-store' });
+        }
+        throw err;
+      }
+    }
+  };
+})();
+</scr` + `ipt>`;
+
+      // Insert safely right before </body> (never before <!DOCTYPE html> so Standards Mode & CSS stay intact)
+      const lowerHtml = html.toLowerCase();
+      const bodyCloseIdx = lowerHtml.lastIndexOf('</body>');
+      if (bodyCloseIdx !== -1) {
+        html = html.slice(0, bodyCloseIdx) + `\n${shimScript}\n` + html.slice(bodyCloseIdx);
+      } else {
+        const htmlCloseIdx = lowerHtml.lastIndexOf('</html>');
+        if (htmlCloseIdx !== -1) {
+          html = html.slice(0, htmlCloseIdx) + `\n${shimScript}\n` + html.slice(htmlCloseIdx);
+        } else {
+          html = `${html}\n${shimScript}`;
+        }
+      }
+      return html;
+    }
+
+    async function patchFrontendRepoForIosCellular(owner, frontendRepo, password = null) {
+      const feIndexFile = await ghFetch(`/repos/${owner}/${frontendRepo}/contents/index.html`);
+      if (!feIndexFile?.content) throw new Error('קובץ index.html לא נמצא');
+      const rawHtml = base64ToUtf8(feIndexFile.content);
+
+      let vaultJson = null;
+      if (password) {
+        const slug = getBaseSlug(frontendRepo) || frontendRepo.replace(/_Frontend$/i, '');
+        const workerBase = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+        const backendEndpoint = `${workerBase}/${owner}/${slug}_Backend`;
+        const vaultObj = await encryptSaltedVault(backendEndpoint, password);
+        vaultJson = JSON.stringify(vaultObj);
+      } else {
+        const existingMatch = rawHtml.match(/const\s+SALTED_VAULT\s*=\s*(\{[\s\S]*?\});/);
+        vaultJson = existingMatch ? existingMatch[1] : '{"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOLDER"}';
+      }
+
+      const updatedHtml = injectIosCellularResilienceIntoHtml(rawHtml, vaultJson);
+      if (updatedHtml !== rawHtml) {
+        await pushFileToRepo(
+          owner,
+          frontendRepo,
+          'index.html',
+          updatedHtml,
+          'Enable iOS Safari cellular network resilience shim',
+          feIndexFile.sha
+        );
+      }
+    }
+
     async function provisionPairDirectlyViaGitHub({ owner, slug, backendRepo, frontendRepo, backendTemplateRepo, frontendTemplateRepo, password, bar }) {
       const workerBase = (state.config.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
       const backendEndpoint = `${workerBase}/${owner}/${backendRepo}`;
@@ -5227,17 +5322,14 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
       if (feIndexFile?.content) {
         const rawHtml = base64ToUtf8(feIndexFile.content);
-        const updatedHtml = rawHtml.replace(
-          /const\s+SALTED_VAULT\s*=\s*\{[\s\S]*?\};/,
-          `const SALTED_VAULT = ${vaultJson};`
-        );
+        const updatedHtml = injectIosCellularResilienceIntoHtml(rawHtml, vaultJson);
         if (updatedHtml !== rawHtml) {
           await pushFileToRepo(
             owner,
             frontendRepo,
             'index.html',
             updatedHtml,
-            'Inject encrypted SALTED_VAULT endpoint',
+            'Inject encrypted SALTED_VAULT endpoint + iOS cellular shim',
             feIndexFile.sha
           );
         }
@@ -5372,17 +5464,14 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
           const feIndexFile = await ghFetch(`/repos/${owner}/${frontendRepo}/contents/index.html`);
           if (feIndexFile?.content) {
             const rawHtml = base64ToUtf8(feIndexFile.content);
-            const updatedHtml = rawHtml.replace(
-              /const\s+SALTED_VAULT\s*=\s*\{[\s\S]*?\};/,
-              `const SALTED_VAULT = ${vaultJson};`
-            );
+            const updatedHtml = injectIosCellularResilienceIntoHtml(rawHtml, vaultJson);
             if (updatedHtml !== rawHtml) {
               await pushFileToRepo(
                 owner,
                 frontendRepo,
                 'index.html',
                 updatedHtml,
-                'Inject encrypted SALTED_VAULT endpoint',
+                'Inject encrypted SALTED_VAULT endpoint + iOS cellular shim',
                 feIndexFile.sha
               );
             }
@@ -5622,9 +5711,13 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
             state.configSha = cfgFile.sha || null;
             const parsed = JSON.parse(base64ToUtf8(cfgFile.content));
             if (parsed && typeof parsed === 'object') {
+              const migratedWorkerUrl = (!parsed.workerUrl || /\.workers\.dev/i.test(parsed.workerUrl))
+                ? DEFAULT_WORKER_URL
+                : parsed.workerUrl;
               state.config = {
                 ...state.config,
                 ...parsed,
+                workerUrl: migratedWorkerUrl,
                 customPalettes: {
                   ...state.config.customPalettes,
                   ...(parsed.customPalettes || {})
@@ -5869,11 +5962,36 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         state.repos = Array.isArray(repos) ? repos : [];
         renderRepositoriesList(true);
         probePagesStatusesForPairedRepos();
+        hydratePairBackendToggles();
       } catch (err) {
         if (isManual) showToast(`שגיאה בטעינת מאגרים: ${err.message}`, 'error');
       } finally {
         setRefreshIconSpinning(triggerBtn, false);
       }
+    }
+
+    async function hydratePairBackendToggles() {
+      if (!state.user) return;
+      const owner = state.user.login;
+      const beRepos = (state.repos || []).filter(r => r.private && /_Backend$/i.test(r.name)).slice(0, 20);
+      if (!state.config.pairDummyToggles) state.config.pairDummyToggles = {};
+      if (!state.config.pairToggleShas) state.config.pairToggleShas = {};
+
+      await Promise.allSettled(beRepos.map(async (repo) => {
+        const slug = getBaseSlug(repo.name);
+        if (!slug) return;
+        try {
+          const fileData = await ghFetch(`/repos/${owner}/${repo.name}/contents/data.json`);
+          if (fileData?.sha) state.config.pairToggleShas[slug] = fileData.sha;
+          if (fileData?.content) {
+            const parsed = JSON.parse(base64ToUtf8(fileData.content));
+            if (parsed && typeof parsed === 'object' && typeof parsed.active === 'boolean') {
+              state.config.pairDummyToggles[slug] = parsed.active;
+            }
+          }
+        } catch (_) {}
+      }));
+      if (state.activeTab === 'repos') renderRepositoriesList(false);
     }
 
     async function probePagesStatusesForPairedRepos() {
@@ -6017,6 +6135,59 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       }
       renderRepositoriesList(false);
       queueStudioConfigSave(false);
+    }
+
+    async function togglePairDummySwitch(baseSlug) {
+      if (!baseSlug) return;
+      if (!state.config.pairDummyToggles) state.config.pairDummyToggles = {};
+      if (!state.config.pairToggleShas) state.config.pairToggleShas = {};
+
+      const prevState = Boolean(state.config.pairDummyToggles[baseSlug]);
+      const nextState = !prevState;
+      state.config.pairDummyToggles[baseSlug] = nextState;
+      renderRepositoriesList(false);
+
+      if (!state.user) return;
+      const owner = state.user.login;
+      const beRepo = `${baseSlug}_Backend`;
+
+      try {
+        let existingData = {};
+        let fileSha = state.config.pairToggleShas[baseSlug] || null;
+        try {
+          const currentFile = await ghFetch(`/repos/${owner}/${beRepo}/contents/data.json`);
+          if (currentFile?.sha) fileSha = currentFile.sha;
+          if (currentFile?.content) {
+            const parsed = JSON.parse(base64ToUtf8(currentFile.content));
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+              existingData = parsed;
+            }
+          }
+        } catch (_) {}
+
+        const updatedPayload = {
+          ...existingData,
+          active: nextState,
+          updatedAt: new Date().toISOString()
+        };
+
+        const res = await pushFileToRepo(
+          owner,
+          beRepo,
+          'data.json',
+          JSON.stringify(updatedPayload, null, 2),
+          `Set active=${nextState} in ${beRepo}/data.json`,
+          fileSha
+        );
+        if (res?.content?.sha) {
+          state.config.pairToggleShas[baseSlug] = res.content.sha;
+        }
+        showToast(`${state.config.repoAliases?.[baseSlug] || baseSlug}: נשמר ב-Backend (${nextState ? 'פעיל' : 'כבוי'})`, 'success');
+      } catch (err) {
+        state.config.pairDummyToggles[baseSlug] = prevState;
+        renderRepositoriesList(false);
+        showToast(`שגיאה בשמירת הסטייט ב-Backend: ${err.message}`, 'error');
+      }
     }
 
     function openEditAliasModal(targetKey, currentLabel = '') {
@@ -6689,6 +6860,16 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
               </div>
 
               <div class="flex items-center gap-1.5">
+                ${!isBackend ? `
+                  <button
+                    type="button"
+                    onclick="upgradeSingleFrontendForIos('${escapeAttr(repo.name)}', this)"
+                    title="שדרג תאימות רשת סלולרית לאייפון (iOS Safari)"
+                    class="glass-btn px-2.5 py-1.5 rounded-full text-[11px] text-sky-300 hover:text-white flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>iOS Fix</span>
+                  </button>
+                ` : ''}
                 ${liveUrl ? `
                   <a
                     href="${escapeAttr(liveUrl)}"
@@ -6733,6 +6914,7 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
         const pairAlias = (state.config.repoAliases?.[slug] || '').trim();
         const pairAvatar = state.config.repoAvatars?.[slug] || '';
         const isPinned = pinnedSet.has(slug);
+        const isDummyToggleOn = Boolean(state.config.pairDummyToggles?.[slug]);
         const isBlurred = state.revealedPairs[slug] !== undefined
           ? Boolean(state.revealedPairs[slug])
           : Boolean(pairAlias);
@@ -6821,6 +7003,21 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
                   </div>
                 </div>
 
+                <!-- Centered Decorative Toggle Inside Pair Frame -->
+                <div class="sm:absolute sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 flex items-center justify-center">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked="${isDummyToggleOn ? 'true' : 'false'}"
+                    onclick="togglePairDummySwitch('${escapeAttr(slug)}')"
+                    class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-200 focus:outline-none ${isDummyToggleOn ? 'bg-sky-500/80 border-sky-300/60 shadow-[0_0_12px_rgba(56,189,248,0.45)]' : 'bg-white/10 border-white/15'}"
+                  >
+                    <span
+                      class="pointer-events-none inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform duration-200 ${isDummyToggleOn ? '-translate-x-4' : '-translate-x-0.5'}"
+                    ></span>
+                  </button>
+                </div>
+
                 <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                   ${assignedUsersStrip}
 
@@ -6891,19 +7088,65 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
 
               <!-- Paired Frontend & Backend Cards -->
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4 transition-all duration-300">
-                ${frontend ? renderSingleCard(frontend, true) : ''}
-                ${backend ? renderSingleCard(backend, true) : ''}
+                ${pairRepos.map(r => renderSingleCard(r, true)).join('')}
               </div>
             </div>
           </div>
         `;
       };
 
-      const pairsHtml = pairList.map(renderPairShell).join('');
-      const standalonesHtml = standalones.map(r => renderSingleCard(r, false)).join('');
+      const combinedCards = [
+        ...pairList.map(p => renderPairShell(p)),
+        ...standalones.map(r => renderSingleCard(r, false))
+      ];
 
-      if (sentinel) sentinel.classList.add('hidden');
-      container.innerHTML = pairsHtml + standalonesHtml;
+      const limit = Math.max(state.repoBatchSize, Number(state.repoRenderLimit) || 3);
+      const visibleCards = combinedCards.slice(0, limit);
+      const hasMore = combinedCards.length > visibleCards.length;
+
+      container.innerHTML = visibleCards.join('');
+
+      if (sentinel) {
+        if (hasMore) {
+          sentinel.classList.remove('hidden');
+          setupReposLazyObserver();
+        } else {
+          sentinel.classList.add('hidden');
+          if (reposLazyObserver) reposLazyObserver.disconnect();
+        }
+      }
+    }
+
+    let reposLazyObserver = null;
+
+    function setupReposLazyObserver() {
+      const sentinel = document.getElementById('repos-lazy-sentinel');
+      if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+      if (reposLazyObserver) reposLazyObserver.disconnect();
+      reposLazyObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            state.repoRenderLimit = (Number(state.repoRenderLimit) || 3) + (Number(state.repoBatchSize) || 3);
+            renderRepositoriesList(false);
+          }
+        }
+      }, { rootMargin: '160px 0px', threshold: 0.01 });
+      reposLazyObserver.observe(sentinel);
+    }
+
+    async function upgradeSingleFrontendForIos(repoName, triggerBtn = null) {
+      if (!state.user || !repoName) return;
+      if (triggerBtn) triggerBtn.disabled = true;
+      try {
+        await patchFrontendRepoForIosCellular(state.user.login, repoName, null);
+        showToast(`${repoName}: עודכן בהצלחה לתאימות אייפון בסלולר! (המתן כ-30 שניות ל-GitHub Pages)`, 'success');
+        const slug = getBaseSlug(repoName);
+        if (slug) refreshPairDeployStatus(slug);
+      } catch (err) {
+        showToast(`שגיאה בעדכון ${repoName}: ${err.message}`, 'error');
+      } finally {
+        if (triggerBtn) triggerBtn.disabled = false;
+      }
     }
 
     async function updatePatFromSettings() {

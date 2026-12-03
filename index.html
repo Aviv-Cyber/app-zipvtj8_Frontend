@@ -1186,12 +1186,12 @@
             <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
-          </button>
-        </div>
-        <div id="repo-filter-track" class="liquid-segment-bar grid grid-cols-4 sm:flex items-center gap-0.5 sm:gap-1 w-full sm:w-auto">
+        <div id="repo-filter-track" class="liquid-segment-bar grid grid-cols-3 sm:flex items-center gap-0.5 sm:gap-1 w-full sm:w-auto">
           <div id="repo-filter-indicator"></div>
           <button type="button" data-filter="all" onclick="setRepoFilter('all')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white text-center truncate cursor-pointer">הכל</button>
           <button type="button" data-filter="paired" onclick="setRepoFilter('paired')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-white text-center truncate cursor-pointer">זוגות App</button>
+          <button type="button" data-filter="aliased" onclick="setRepoFilter('aliased')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-white text-center truncate cursor-pointer">עם כינוי</button>
+          <button type="button" data-filter="unaliased" onclick="setRepoFilter('unaliased')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-white text-center truncate cursor-pointer">בלי כינוי</button>
           <button type="button" data-filter="public" onclick="setRepoFilter('public')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-white text-center truncate cursor-pointer">ציבורי</button>
           <button type="button" data-filter="private" onclick="setRepoFilter('private')" class="repo-filter-btn px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-medium text-zinc-400 hover:text-white text-center truncate cursor-pointer">פרטי</button>
         </div>
@@ -6566,9 +6566,18 @@ const SALTED_VAULT = {"salt":"PLACEHOLDER","iv":"PLACEHOLDER","cipher":"PLACEHOL
       const query = (document.getElementById('repo-search-input')?.value || '').trim().toLowerCase();
       let filtered = Array.isArray(state.repos) ? [...state.repos] : [];
 
+      const hasRepoAlias = (repo) => {
+        const slug = getBaseSlug(repo.name);
+        const directAlias = (state.config.repoAliases?.[repo.name] || '').trim();
+        const slugAlias = slug ? (state.config.repoAliases?.[slug] || '').trim() : '';
+        return Boolean(directAlias || slugAlias);
+      };
+
       if (state.repoFilter === 'public') filtered = filtered.filter(r => !r.private);
       if (state.repoFilter === 'private') filtered = filtered.filter(r => r.private);
       if (state.repoFilter === 'paired') filtered = filtered.filter(r => Boolean(getBaseSlug(r.name)));
+      if (state.repoFilter === 'aliased') filtered = filtered.filter(r => hasRepoAlias(r));
+      if (state.repoFilter === 'unaliased') filtered = filtered.filter(r => !hasRepoAlias(r));
 
       if (query) {
         filtered = filtered.filter(r => {
